@@ -8,13 +8,14 @@ import { clean, looksLikeAttack } from './trust.ts';
 export const REQUEST =
   'The memory plugin saves lessons for later chats. It only reads the last lines of your final reply. In this chat, whenever a message from the ' +
   'user corrects how you did something, or states a rule, decision or changed fact about this project, finish that reply with:\n' +
-  'Memory: <one plain sentence that makes sense alone: what to do, and why if known> | when: <8 to 12 words that a future request or file ' +
-  'name would contain when this matters>\n' +
+  'Memory: <the rule in one plain sentence that makes sense alone, and why if known> | when: <scope>\n' +
+  'State the rule as widely as the user meant it, not only for the function you just worked on. For <scope> write "any change" if the rule covers how ' +
+  'all code or all work is done here. Otherwise write 8 to 12 words that other requests on this subject would contain, also requests for new things.\n' +
   'If it changes a note you were shown, start it with "Memory (replaces #<number>):". Check this last, after all other work: without the line the ' +
   'user has to repeat the correction in the next chat. No line for one-off wishes and never a secret.';
 
 /** Sent on later messages that look like a correction. */
-export const REMINDER = 'If this message holds a lasting rule, decision or changed fact, end your final reply with the "Memory: ... | when: ..." line.';
+export const REMINDER = 'If this message holds a lasting rule, decision or changed fact, end your final reply with the "Memory: <rule> | when: <scope>" line.';
 
 // Generous on purpose: a miss loses a lesson, a false alarm costs a few tokens.
 const SIGNALS: readonly RegExp[] = [

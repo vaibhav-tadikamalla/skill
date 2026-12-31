@@ -15,10 +15,13 @@ const HEADER =
 export const noteWords = (note: Pick<Note, 'text' | 'when_words'>): Set<string> =>
   subjectWords(`${note.text} ${note.when_words}`);
 
+const EVERYWHERE = /\b(?:any|every|all) (?:code )?(?:change|work)s?\b/i;
+
 /** A "when" word counts 2 and any other word 1, so one clear hint or two ordinary words let a note in. */
 function score(prompt: ReadonlySet<string>, note: Note): number {
   const when = subjectWords(note.when_words);
-  let total = 0;
+  // The writer said it covers all work. It just passes, so a note about the very subject still comes first.
+  let total = EVERYWHERE.test(note.when_words) ? PASS : 0;
   for (const word of when) if (prompt.has(word)) total += 2;
   for (const word of subjectWords(note.text)) if (!when.has(word) && prompt.has(word)) total += 1;
   return total;
