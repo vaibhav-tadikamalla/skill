@@ -1,0 +1,1 @@
+{"round":"r4","task":"small-pyjwt","kind":"small","arm":"both","rep":1,"model":"haiku","pass":true,"pass_fixed":true,"cost":0.00416223,"turns":7,"ms":9268,"setup_ms":226,"input":6,"cache_write":12226,"cache_read":51393,"output":2405,"used":false}
