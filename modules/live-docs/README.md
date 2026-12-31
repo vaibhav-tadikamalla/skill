@@ -3,6 +3,9 @@
 Claude learned your libraries at an older version. live-docs watches the code Claude writes and, only when that code
 behaves differently in the version **you have installed**, adds one short note so Claude can correct it.
 
+> **Optional.** In our tests (72 runs on Haiku) plain Claude Code passed every task without it, so most people do not need it.
+> It may help where Claude cannot run its code, but that is not tested. See `docs/RESULT.md`.
+
 - **Silent otherwise.** No text is added to chats that do not need it.
 - **Exact version.** Read from the installed package or the lock file. If the version is not known exactly, it stays silent.
 - **Proven notes.** Every note ships with a small program that was run on the old and the new version.
@@ -25,4 +28,4 @@ If anything fails, it prints nothing and Claude carries on.
 
 ## Develop
 `npm install`, `npm test`, `npm run verify-notes` (installs old and new library versions in temporary folders).
-Design: `docs/DESIGN.md`. Results: `docs/ITERATIONS.md`. Evaluation rules: `eval/README.md`.
+Design: `docs/DESIGN.md`. Results: `docs/RESULT.md` and `docs/ITERATIONS.md`. Evaluation rules: `eval/README.md`.

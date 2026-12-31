@@ -105,7 +105,7 @@ async function run() {
       }
       const c = check(task, cwd);
       const src = join(cwd, task.target);
-      const row = { round, model: Object.keys(res.modelUsage ?? {}).join("+"), task: task.id, group: task.group, trap: task.trap, locked: task.locked, arm, rep, pass: c.pass, error: c.error,
+      const row = { round, model, task: task.id, group: task.group, trap: task.trap, locked: task.locked, arm, rep, pass: c.pass, error: c.error,
         cost: res.total_cost_usd, turns: res.num_turns, ms: res.duration_ms, tokens_in: res.usage && res.usage.input_tokens + res.usage.cache_creation_input_tokens + res.usage.cache_read_input_tokens, tokens_out: res.usage?.output_tokens,
         notes: hooks.filter((h) => (h.stdout ?? h.output ?? "").includes("additionalContext")).length, hook_calls: hooks.length,
         mcp_calls: events.flatMap((e) => e.message?.content ?? []).filter((b) => b.type === "tool_use" && b.name.startsWith("mcp__")).length,

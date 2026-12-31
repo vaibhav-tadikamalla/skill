@@ -1,23 +1,16 @@
 # State
 
-**Done:** sources compared (COMPARISON.md), design (DESIGN.md), first working plugin with 7 proven notes and 15 tests, round 1 (no gain).
+**Finished.** Verdict: OPTIONAL, leave it out of the default set. See RESULT.md.
 
-**Decision (owner):** main test = 10 new tasks in `eval/main/` that never name the tricky case. The no-shell result is a side note only.
+**Result:** round 1 and round 2 on Haiku, 72 runs: plain 36/36, live-docs 36/36. The target is not reached. Plain passed more than 90%, so the owner's rule said stop.
 
-**Now:** round 2: Haiku, plain and live-docs, 10 tasks x 2 = 40 runs, in batches of 10. The same command continues after a stop.
+**If someone picks this up again**
+- Test live-docs where Claude cannot run code (`--noshell`). Only there did plain Claude fail (2 of 5 passed).
+- The 4 locked tasks are still unseen by any model.
+- Notes need new proofs when a library changes: `npm run verify-notes`.
 
-**Best result so far:** no gain. Round 1 on Haiku: plain 16/16, live-docs 16/16, cost +2.1% (could be noise).
-
-**After the round (rule in eval/README.md):** plain 90% or more on changed: stop, OPTIONAL or DROP. Gain of 10 points or more: Sonnet, at most 40 runs.
-Otherwise one change and a last round of 40. Then write docs/RESULT.md.
-
-**Open problems**
-- neuledge/context, the best single source, was run by hand but not measured against live-docs.
-- duckdb 2 has no note. Libraries without a note get no help.
-
-**Continue with**
+**Start with**
 ```
-cd modules/live-docs && ./scripts/fetch-sources.sh && npm install && npm test
-node eval/run.mjs run --round r2 --set main --arms plain,module --reps 2 --jobs 4 --seed 2 --batch 10   # repeat until complete
-node eval/run.mjs report --round r2
+cd modules/live-docs && npm install && npm test
+node eval/run.mjs report --round r1,r2
 ```
