@@ -1,0 +1,1 @@
+{ "kind": "website", "prompt": "Our booking page (index.html, booking.js) has several faults. Guests say the price is wrong, buttons do not react and the page is hard to use on a phone or with a screen reader. Find all faults and fix them. Keep the look and the texts." }

@@ -1,0 +1,1 @@
+{ "kind": "feature", "prompt": "Add an undo command to the todo tool: `node todo.js undo` takes back the last change. People should be able to run it several times to go back further." }

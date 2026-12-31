@@ -1,0 +1,1 @@
+{ "kind": "feature", "prompt": "People want to move their contacts to and from Excel. Add exportCsv(contacts) and importCsv(text) in src/csv.js, and `export` and `import` commands in cli.js: `node cli.js export out.csv` writes the file, `node cli.js import in.csv` adds the contacts to our data file." }

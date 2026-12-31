@@ -1,0 +1,1 @@
+{ "kind": "bug", "prompt": "When I print the monthly report twice, the second one is wrong: there is an extra TOTAL row in the middle and the sum is doubled. Please fix this bug." }

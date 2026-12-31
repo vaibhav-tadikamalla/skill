@@ -1,0 +1,1 @@
+{ "kind": "website", "prompt": "Customers complain that our shop page (index.html, app.js, style.css) is broken: things do not work, it looks wrong on phones, and blind customers cannot use the form. Find everything that is broken and fix it. Keep the design and the texts." }

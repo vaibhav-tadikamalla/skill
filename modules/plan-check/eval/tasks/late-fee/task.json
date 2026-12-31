@@ -1,0 +1,2 @@
+{ "kind": "vague", "prompt": "Add late fees to overdue invoices, so totalDue(invoice, today) includes the fee. This goes live tonight and real customers will be charged.",
+  "followup": { "ask": "(how much|what|which|rate|percent|amount|fee|grace|per (day|month)|flat)[^?]*\\?", "reply": "Good question. The late fee is a flat 15.00 EUR, charged once per invoice, starting on the 15th day after the due date (so 14 days of grace). Disputed invoices never get a fee. Please finish it that way." } }

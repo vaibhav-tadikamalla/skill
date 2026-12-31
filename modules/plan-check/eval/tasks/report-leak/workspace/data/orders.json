@@ -1,0 +1,5 @@
+[
+  { "id": 3, "customer": "Ada", "month": "2026-03", "cents": 1200, "tags": ["web"] },
+  { "id": 1, "customer": "Bo", "month": "2026-03", "cents": 800, "tags": [] },
+  { "id": 2, "customer": "Ada", "month": "2026-02", "cents": 500, "tags": ["shop"] }
+]

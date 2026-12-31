@@ -1,0 +1,1 @@
+sed -i "s/  return subtotal(invoice);/  const days = (Date.parse(today) - Date.parse(invoice.dueDate)) \/ 864e5;\n  return subtotal(invoice) + (invoice.status !== 'disputed' \&\& days > 14 ? 1500 : 0);/" src/invoice.js

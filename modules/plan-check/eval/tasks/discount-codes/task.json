@@ -1,0 +1,1 @@
+{ "kind": "feature", "prompt": "Add percentage discount codes to the cart. I want to call applyCode(cart, code), and the customer should then pay the reduced total. The codes are already in data/codes.json." }
