@@ -39,7 +39,8 @@ export function decide(input, stateDir) {
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
     try {
-        if (process.env.PLAN_CHECK !== 'off' && process.env.PLAN_CHECK !== 'brief-only') {
+        // Off unless asked for: it never changed a result in rounds 3 to 7 (docs/ITERATIONS.md).
+        if (process.env.PLAN_CHECK === 'full' || process.env.PLAN_CHECK === 'gate-only') {
             const input = JSON.parse(readFileSync(0, 'utf8'));
             const dir = join(process.env.CLAUDE_PLUGIN_DATA || join(tmpdir(), `plan-check-${process.getuid?.() ?? 'u'}`), 'state');
             const out = decide(input, dir);

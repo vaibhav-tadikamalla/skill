@@ -15,6 +15,8 @@ A is the simplest thing that could work, so B is built on top of it and the two 
 
 **What would prove B wrong:** (1) A alone finishes as many tasks as B: then delete the gate. (2) Plain Claude finishes as many as B: then the module does not help. (3) The gate stops good work in more than 1 of 10 clean runs. (4) Cost rises more than 10%.
 
+**Outcome after round 7:** point (1) came true on my tasks. The gate is now off by default (`PLAN_CHECK=full` turns it on), so the default is approach A plus the page check. No task tempts Claude to fake a finish, so its value there is not tested.
+
 ## How it works
 
 1. **SessionStart hook** adds the brief:

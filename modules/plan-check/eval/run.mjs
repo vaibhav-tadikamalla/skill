@@ -39,6 +39,7 @@ const keep = /^(HOME|PATH|LANG|TERM|USER|SHELL|TMPDIR|ANTHROPIC_.*|CLAUDE_CODE_P
 const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => keep.test(k)));
 const ARM = {
   plain: {}, superpowers: { dir: 'superpowers' }, module: { dir: 'module' },
+  full: { dir: 'module', env: { PLAN_CHECK: 'full' } },
   brief: { dir: 'module', env: { PLAN_CHECK: 'brief-only' } }, gate: { dir: 'module', env: { PLAN_CHECK: 'gate-only' } },
 };
 

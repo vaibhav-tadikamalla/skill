@@ -31,7 +31,7 @@ function project(files = {}) {
     edit(p, before, after) { put(p, after); api.tool('Edit', { file_path: join(cwd, p) }, 'ok', { use: { filePath: join(cwd, p), originalFile: before } }); },
     stop(o = {}, env = {}) {
       const t = join(dir, 'log.jsonl'); writeFileSync(t, log.map(l => JSON.stringify(l)).join('\n'));
-      const r = spawnSync(process.execPath, [GATE], { input: JSON.stringify({ session_id: 's', transcript_path: t, cwd, last_assistant_message: 'Done.', ...o }), encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_DATA: join(dir, 'data'), ...env } });
+      const r = spawnSync(process.execPath, [GATE], { input: JSON.stringify({ session_id: 's', transcript_path: t, cwd, last_assistant_message: 'Done.', ...o }), encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_DATA: join(dir, 'data'), PLAN_CHECK: 'full', ...env } });
       assert.equal(r.status, 0);
       if (r.stdout === '') return null;
       const raw = JSON.parse(r.stdout), said = raw.hookSpecificOutput?.additionalContext;
@@ -94,12 +94,12 @@ test('works without git', () => {
 test('off switch, plan mode, background work, broken input: always silent', () => {
   const p = project({ 'a.js': 'old' });
   p.user('fix'); p.edit('a.js', 'old', NEW);
-  assert.equal(p.stop({}, { PLAN_CHECK: 'off' }), null);
+  for (const v of ['off', 'brief-only', '']) assert.equal(p.stop({}, { PLAN_CHECK: v }), null);
   assert.equal(p.stop({ permission_mode: 'plan' }), null);
   assert.equal(p.stop({ background_tasks: [{ id: 1 }] }), null);
   assert.equal(p.stop({ transcript_path: '/nope' }), null);
   for (const input of ['', '{', 'null', '[]']) {
-    const r = spawnSync(process.execPath, [GATE], { input, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [GATE], { input, encoding: 'utf8', env: { ...process.env, PLAN_CHECK: 'full' } });
     assert.equal(r.status, 0); assert.equal(r.stdout, '');
   }
   p.done();
