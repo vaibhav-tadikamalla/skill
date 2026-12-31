@@ -1,0 +1,5 @@
+{
+  "name": "lean-output",
+  "owner": { "name": "vaibhav-tadikamalla" },
+  "plugins": [{ "name": "lean-output", "source": "./", "description": "Finish the same coding work with fewer tokens." }]
+}
