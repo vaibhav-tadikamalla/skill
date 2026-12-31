@@ -77,19 +77,21 @@ async function one({ arm, task, rep }) {
   const log = id ? spawnSync('find', [join(homedir(), '.claude/projects'), '-name', `${id}.jsonl`], { encoding: 'utf8' }).stdout.trim() : '';
   const lines = log ? readFileSync(log, 'utf8').split('\n').filter(l => l.startsWith('{')).map(l => JSON.parse(l)) : [];
   const tool = lines.flatMap(l => l.type === 'assistant' && Array.isArray(l.message?.content) ? l.message.content.filter(b => b.type === 'tool_use') : []);
-  const u = k => parts.reduce((s, p) => s + (p.usage?.[k] ?? 0), 0);
+  // One count per model answer, taken from the log. A resumed chat reports its cost so far, so the last number is the whole cost.
+  const answers = new Map(lines.filter(l => l.type === 'assistant' && l.message?.usage).map(l => [l.message.id, l.message.usage]));
+  const u = k => [...answers.values()].reduce((s, x) => s + (x[k] ?? 0), 0);
   const row = {
     round, model, arm, task, kind: spec.kind, rep, pass: check.pass === true, failed: check.checks.filter(c => !c.ok).map(c => c.name), ...(check.broken ? { broken: check.broken } : {}),
-    costs: parts.map(p => p.total_cost_usd ?? 0), turns: parts.reduce((s, p) => s + (p.num_turns ?? 0), 0), seconds,
+    cost: Math.max(...parts.map(p => p.total_cost_usd ?? 0)), turns: parts.reduce((s, p) => s + (p.num_turns ?? 0), 0), seconds,
     tokens: { in: u('input_tokens'), write: u('cache_creation_input_tokens'), read: u('cache_read_input_tokens'), out: u('output_tokens') },
     replies: parts.length - 1, error: parts.find(p => p.is_error)?.error ?? parts.find(p => p.is_error)?.subtype,
-    used: { brief: lines.some(l => /plan-check: fit effort/.test(JSON.stringify(l.attachment ?? ''))), gate: lines.filter(l => l.type === 'user' && l.isMeta && /plan-check/.test(JSON.stringify(l.message))).map(l => String(l.message.content).split('\n- ').slice(1).map(s => s.slice(0, 60))), webcheck: tool.filter(t => /webcheck\.js/.test(t.input?.command ?? '')).length, skills: tool.filter(t => t.name === 'Skill').map(t => t.input?.skill) },
+    used: { brief: lines.some(l => /plan-check: fit effort/.test(JSON.stringify(l.attachment ?? ''))), gate: lines.filter(l => l.attachment?.type === 'hook_additional_context' && l.attachment.hookName === 'Stop').map(l => l.attachment.content.join('').split('\n- ').slice(1).map(s => s.slice(0, 60))), webcheck: tool.filter(t => /webcheck\.js/.test(t.input?.command ?? '')).length, skills: tool.filter(t => t.name === 'Skill').map(t => t.input?.skill) },
     peeked: tool.some(t => /home\/user\/skill|check\.mjs|solution\.sh/.test(JSON.stringify(t.input))), session: id,
   };
   if (log) cpSync(log, join(outDir, `${name}.jsonl`));
   writeFileSync(join(outDir, `${name}.txt`), `${parts.map(p => p.result).join('\n=== reply ===\n')}\n\n${full}\n\n${JSON.stringify(check, null, 1)}`);
   appendFileSync(join(here, 'results', `${round}.jsonl`), JSON.stringify(row) + '\n');
-  console.log(`${row.pass ? 'PASS' : 'fail'} ${name} $${row.costs.map(c => c.toFixed(4)).join('+')} ${row.turns}t ${seconds}s ${row.error ?? ''} ${row.failed.join('; ').slice(0, 200)}${row.used.gate.length ? ` | gate ${JSON.stringify(row.used.gate)}` : ''}`);
+  console.log(`${row.pass ? 'PASS' : 'fail'} ${name} $${row.cost.toFixed(4)} ${row.turns}t ${seconds}s ${row.error ?? ''} ${row.failed.join('; ').slice(0, 200)}${row.used.gate.length ? ` | gate ${JSON.stringify(row.used.gate)}` : ''}`);
   rmSync(join(cwd, '..'), { recursive: true, force: true });
 }
 mkdirSync(join(here, 'results'), { recursive: true });

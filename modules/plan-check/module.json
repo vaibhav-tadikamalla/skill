@@ -1,0 +1,10 @@
+{
+  "name": "plan-check",
+  "purpose": "Fits planning to task size and stops \"done\" claims that have no proof.",
+  "use_when": ["changing code", "fixing a bug", "building a feature", "checking a local web page"],
+  "do_not_use_when": ["questions with no code change", "writing text only"],
+  "tools": [],
+  "commands": ["node dist/webcheck.js <file.html | localhost URL>"],
+  "hooks": ["SessionStart", "Stop"],
+  "always_on_tokens": null
+}

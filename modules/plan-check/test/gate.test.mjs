@@ -26,14 +26,15 @@ function project(files = {}) {
       log.push({ type: 'assistant', timestamp: now(), message: { content: [{ type: 'tool_use', id, name, input }] } });
       log.push({ type: 'user', timestamp: new Date(Date.now() + 20).toISOString(), message: { content: [{ type: 'tool_result', tool_use_id: id, content: result, is_error: !!extra.error }] }, toolUseResult: extra.use });
     },
-    edit(p, before, after) { put(p, after); api.tool('Edit', { file_path: join(cwd, p) }, 'ok', { use: { originalFile: before } }); },
+    edit(p, before, after) { put(p, after); api.tool('Edit', { file_path: join(cwd, p) }, 'ok', { use: { filePath: join(cwd, p), originalFile: before } }); },
     stop(o = {}, env = {}) {
       const t = join(dir, 'log.jsonl'); writeFileSync(t, log.map(l => JSON.stringify(l)).join('\n'));
       const r = spawnSync(process.execPath, [GATE], { input: JSON.stringify({ session_id: 's', transcript_path: t, cwd, last_assistant_message: 'Done.', ...o }), encoding: 'utf8', env: { ...process.env, CLAUDE_PLUGIN_DATA: join(dir, 'data'), ...env } });
       assert.equal(r.status, 0);
       if (r.stdout === '') return null;
-      const j = JSON.parse(r.stdout);
-      if (j.decision) log.push({ type: 'user', isMeta: true, timestamp: now(), message: { content: `Stop hook feedback:\n${j.reason}` } });
+      const raw = JSON.parse(r.stdout), said = raw.hookSpecificOutput?.additionalContext;
+      const j = said ? { decision: 'block', reason: said } : raw;
+      if (j.decision) log.push({ type: 'user', isMeta: true, timestamp: now(), message: { content: `Stop hook says:\n${j.reason}` } });
       return j;
     },
     done() { rmSync(dir, { recursive: true, force: true }); },
@@ -114,5 +115,12 @@ test('does not run programs named in the repository config', () => {
   p.user('fix'); p.put('a.js', 'new'); p.tool('Bash', { command: 'sed -i s/old/new/ a.js' }, '');
   assert.match(p.stop().reason, /a\.js/);
   assert.equal(existsSync(flag), false);
+  p.done();
+});
+test('a test Claude wrote in an earlier request may change', async () => {
+  const p = project({ 'a.js': 'old' });
+  p.user('add x'); p.edit('a.test.js', null, "test('x',()=>{assert.equal(1,1)})"); p.tool('Bash', { command: 'npm test' }, ''); await tick();
+  p.user('make it 2'); p.edit('a.test.js', "test('x',()=>{assert.equal(1,1)})", "test('x',()=>{assert.equal(2,2)})"); p.tool('Bash', { command: 'npm test' }, '');
+  assert.equal(p.stop(), null);
   p.done();
 });

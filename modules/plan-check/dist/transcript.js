@@ -41,7 +41,7 @@ export function readRequest(logPath, cwd, finalMessage) {
             return;
         const c = e.message?.content;
         const typed = typeof c === 'string' ? c : Array.isArray(c) && !c.some(b => b.type === 'tool_result') ? text(c) : '';
-        if (typed && !/^(Stop hook feedback|<(command-|local-command|system-reminder|task-notification))/.test(typed))
+        if (typed && !/^(Stop hook (feedback|says)|<(command-|local-command|system-reminder|task-notification))/.test(typed))
             start = i;
     });
     if (start < 0)
@@ -49,6 +49,17 @@ export function readRequest(logPath, cwd, finalMessage) {
     const startAt = Date.parse(entries[start].timestamp ?? '');
     if (!Number.isFinite(startAt))
         return null;
+    // What each file held before Claude first touched it in this session. A test that Claude wrote
+    // itself in an earlier request is its own to change.
+    const original = new Map();
+    for (const e of entries) {
+        const r = e.toolUseResult;
+        if (!r || typeof r !== 'object' || typeof r.filePath !== 'string' || r.originalFile === undefined)
+            continue;
+        const p = resolve(cwd, r.filePath);
+        if (!original.has(p))
+            original.set(p, r.originalFile);
+    }
     const uses = new Map();
     const commands = [];
     const before = new Map();
@@ -70,12 +81,11 @@ export function readRequest(logPath, cwd, finalMessage) {
                 commands.push({ command: String(use.input?.command ?? ''), ok: !b.is_error, output: text(b.content), at });
             }
             else if (use.name === 'Edit' || use.name === 'Write') {
-                const r = e.toolUseResult;
                 const file = String(use.input?.file_path ?? '');
-                if (!b.is_error && file && r && typeof r === 'object') {
+                if (!b.is_error && file) {
                     const p = resolve(cwd, file);
-                    if (!before.has(p))
-                        before.set(p, r.originalFile ?? null);
+                    if (original.has(p))
+                        before.set(p, original.get(p));
                 }
             }
             else if (use.name?.startsWith('mcp__') && !b.is_error) {

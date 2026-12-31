@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 const rows = process.argv.slice(2).flatMap(r => readFileSync(join(import.meta.dirname, 'results', `${r}.jsonl`), 'utf8').trim().split('\n').map(l => JSON.parse(l)));
-const cost = r => r.costs.reduce((a, b) => a + b, 0), sum = (a, f) => a.reduce((s, x) => s + f(x), 0), mean = (a, f) => sum(a, f) / a.length;
+const cost = r => r.cost, sum = (a, f) => a.reduce((s, x) => s + f(x), 0), mean = (a, f) => sum(a, f) / a.length;
 const arms = [...new Set(rows.map(r => r.arm))].sort((a, b) => (a !== 'plain') - (b !== 'plain'));
 const lf = n => { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; };
 function fisher(a, b, c, d) { const p = (w, x, y, z) => Math.exp(lf(w + x) + lf(y + z) + lf(w + y) + lf(x + z) - lf(w) - lf(x) - lf(y) - lf(z) - lf(w + x + y + z)); const p0 = p(a, b, c, d); let t = 0; for (let i = 0; i <= a + b; i++) { const y = a + c - i; if (y >= 0 && y <= c + d) { const q = p(i, a + b - i, y, c + d - y); if (q <= p0 * 1.0000001) t += q; } } return Math.min(1, t); }

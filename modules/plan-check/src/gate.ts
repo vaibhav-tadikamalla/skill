@@ -34,7 +34,8 @@ export function decide(input: Input, stateDir: string): object | null {
   // Save first: if the counter cannot be kept, do not block at all, so we can never loop.
   mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   writeFileSync(file, JSON.stringify({ blocks: state.blocks + 1, said: [...new Set([...state.said, ...open.map(f => f.kind)])], at: Date.now() }), { mode: 0o600 });
-  return { decision: 'block', reason: `plan-check, before you finish:\n- ${describe(open).join('\n- ')}` };
+  // additionalContext continues the turn like a block does, but Claude Code does not label it an error.
+  return { hookSpecificOutput: { hookEventName: 'Stop', additionalContext: `plan-check, before you finish:\n- ${describe(open).join('\n- ')}` } };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
