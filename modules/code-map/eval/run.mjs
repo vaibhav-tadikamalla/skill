@@ -51,7 +51,9 @@ function copy(repo) {
   if (existsSync(join(base, repo, 'node_modules'))) symlinkSync(join(base, repo, 'node_modules'), join(dir, 'node_modules'))
   return { root, dir }
 }
-const cleanEnv = dir => ({ PATH: `${join(venv, 'bin')}:${process.env.PATH}`, HOME: process.env.HOME, LANG: 'C.UTF-8', PYTHONPATH: dir, PYTHONDONTWRITEBYTECODE: '1' })
+const cleanEnv = dir => ({ PATH: `${join(venv, 'bin')}:${process.env.PATH}`, HOME: process.env.HOME, LANG: 'C.UTF-8', PYTHONPATH: dir, PYTHONDONTWRITEBYTECODE: '1',
+  // Django's parallel test runner can hang in a container when a worker dies.
+  DJANGO_TEST_PROCESSES: '1' })
 
 function verdict(task, dir, reply, file = 'check.mjs') {
   return new Promise(done => {
@@ -90,6 +92,11 @@ const ARMS = {
     writeFileSync(join(root, 'hint.json'), JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }))
     writeFileSync(join(root, 'hook.json'), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: `cat "${join(root, 'hint.json')}"` }] }] } }))
     return { args: ['--settings', join(root, 'hook.json')], env: {}, used: log => log.includes('"hook_response"') }
+  },
+  // The map and the hint together: shows whether the map adds anything to the hint.
+  both: (dir, root) => {
+    const h = ARMS.hint(dir, root), m = ARMS.codemap(dir, root)
+    return { args: [...h.args, ...m.args], env: m.env, used: m.used }
   },
   codegraph: (dir, root) => {
     const bin = join(rival, 'dist/bin/codegraph.js'), env = { DO_NOT_TRACK: '1', CODEGRAPH_TELEMETRY: '0' }
