@@ -1,7 +1,7 @@
 // Runs whole Claude Code sessions on the tasks and records cost and pass/fail.
 //   node eval/run.mjs setup                      fetch the projects, install what the checks need, build the rival
 //   node eval/run.mjs verify [dev|exam] [task]     every check must fail untouched and pass on the reference solution
-//   node eval/run.mjs run <round> [options]      --set dev --arms plain,codemap,codegraph:1 --reps 2 --model haiku --tasks a,b
+//   node eval/run.mjs run <round> [options]      --set dev --arms plain,codemap,codegraph:1 --reps 2 --model haiku --tasks a,b --skip task.arm.rep
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -51,9 +51,7 @@ function copy(repo) {
   if (existsSync(join(base, repo, 'node_modules'))) symlinkSync(join(base, repo, 'node_modules'), join(dir, 'node_modules'))
   return { root, dir }
 }
-const cleanEnv = dir => ({ PATH: `${join(venv, 'bin')}:${process.env.PATH}`, HOME: process.env.HOME, LANG: 'C.UTF-8', PYTHONPATH: dir, PYTHONDONTWRITEBYTECODE: '1',
-  // Django's parallel test runner can hang in a container when a worker dies.
-  DJANGO_TEST_PROCESSES: '1' })
+const cleanEnv = dir => ({ PATH: `${join(venv, 'bin')}:${process.env.PATH}`, HOME: process.env.HOME, LANG: 'C.UTF-8', PYTHONPATH: dir, PYTHONDONTWRITEBYTECODE: '1' })
 
 function verdict(task, dir, reply, file = 'check.mjs') {
   return new Promise(done => {
@@ -128,21 +126,25 @@ async function run(round, o) {
   const file = join(here, 'results', `${round}.jsonl`), logs = join(work, 'logs', round)
   // An interrupted round continues: runs that already have a row are not repeated.
   const have = new Set(existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).map(r => `${r.task}.${r.arm}.${r.rep}`) : [])
-  const jobs = []
+  const jobs = [], skip = o.skip?.split(',') ?? []
   for (const t of tasksOf(o.set)) if (!names || names.includes(t.name)) for (const a of arms) {
     const [arm, reps = o.reps] = a.split(':')
-    for (let rep = 1; rep <= Number(reps); rep++) if (!have.has(`${t.name}.${arm}.${rep}`)) jobs.push({ t, arm, rep })
+    for (let rep = 1; rep <= Number(reps); rep++) if (!skip.includes(`${t.name}.${arm}.${rep}`) && !have.has(`${t.name}.${arm}.${rep}`)) jobs.push({ t, arm, rep })
   }
   for (let i = jobs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [jobs[i], jobs[j]] = [jobs[j], jobs[i]] }
   mkdirSync(logs, { recursive: true }); mkdirSync(join(here, 'results'), { recursive: true })
   console.log(`${jobs.length} measured runs`)
+  let limit = ''
   await pool(jobs.map(({ t, arm, rep }) => async () => {
+    if (limit) return
     const { root, dir } = copy(t.repo)
     const t0 = Date.now(), a = ARMS[arm](dir, root), setupMs = Date.now() - t0
     const { out, err } = await claude(t.prompt, dir, root, o.model, a)
     const id = `${t.name}.${arm}.${rep}`
     writeFileSync(join(logs, id + '.jsonl'), out)
     const last = out.trim().split('\n').reverse().map(l => { try { return JSON.parse(l) } catch { return {} } }).find(l => l.type === 'result')
+    // A usage limit says nothing about the arm: record no row, start nothing more, and let the same command resume later.
+    if (last?.api_error_status === 429) { limit ||= last.result; rmSync(root, { recursive: true, force: true }); return }
     const v = last && !last.is_error ? await verdict(t, dir, last.result ?? '') : { pass: false, why: 'no result: ' + (last?.result ?? err).slice(-300) }
     // A corrected check may sit beside a locked one that turned out wrong; both results are kept.
     const fixed = existsSync(join(t.dir, 'check-fixed.mjs')) ? (await verdict(t, dir, last?.result ?? '', 'check-fixed.mjs')).pass : v.pass
@@ -154,6 +156,7 @@ async function run(round, o) {
     spawnSync('pkill', ['-f', `${rival}/.*${dir}`])
     rmSync(root, { recursive: true, force: true })
   }), Number(o.jobs))
+  if (limit) { console.log(`STOPPED: ${limit}. Run the same command again later.`); process.exitCode = 1 }
 }
 
 const [cmd, name, ...rest] = process.argv.slice(2)
