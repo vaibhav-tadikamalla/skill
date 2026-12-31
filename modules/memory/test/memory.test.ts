@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
 import { memoryLines, soundsLasting, typedWords } from '../src/capture.ts';
+import { Store } from '../src/store.ts';
 import { similarity, subjectWords } from '../src/text.ts';
 import { clean, looksLikeAttack } from '../src/trust.ts';
 
@@ -37,30 +38,41 @@ function teach(memory: string, words = 'No, not like that. We always do it anoth
   assert.match(ask(words, session), /Memory: </);
   return stop(`Fixed.\n\n${memory}`, session);
 }
-/** Enough notes about other things that search, and not "show them all", decides. */
-function fill() {
-  for (const [text, when] of [['Icons come from the Lucide set', 'icon, svg'], ['Mails go out through Postmark', 'email, mailer'],
-    ['Translations live in locales as YAML', 'translation, locale'], ['Charts use the colour-blind palette', 'chart, graph'], ['Logs are JSON lines', 'logging, logger']])
-    teach(`Memory: ${text}. | when: ${when}`);
+/** More notes than the list has room for, put in directly, so that search decides who gets a place. */
+function fill(count = 60) {
+  const store = new Store(join(config, 'memory-notes'));
+  const project = realpathSync(join(repo, '.git'));
+  const odd = (n: number) => [...String(n)].map((d) => 'bcdfghjklm'[Number(d)]).join('a');
+  for (let i = 100; i < 100 + count; i++)
+    store.add({ project, text: `The ${odd(i)}ix part ${'of the qu machine '.repeat(3)}is painted ${odd(i)}ox`, when_words: `${odd(i)}ex`, refs: '[]', source: 'x', session: 'x', commit_id: null, created_at: '2026-01-01T00:00:00.000Z' }, []);
+  store.close();
 }
 const onDisk = (): string =>
   readdirSync(join(config, 'memory-notes')).map((f) => readFileSync(join(config, 'memory-notes', f), 'latin1')).join('');
 
 const MONEY = 'Memory: Store money as whole cents, never as floats, because sums drifted. | when: price, total, discount, invoice, currency, payment, tax';
 
-test('a project with few notes gives them all to a new chat, once', () => {
-  teach(MONEY);
-  assert.match(ask('Rename the login button', 's2'), /#1/);
+test('a new chat gets every note while they fit, once, whatever the words are', () => {
+  assert.match(teach(MONEY).systemMessage, /saved note #1/);
+  teach('Memory: Icons come from the Lucide set. | when: icon, svg');
+  const shown = ask('Rename the login button', 's2');
+  assert.match(shown, /#2 «Icons[^\n]*\n#1 «Store money/);
+  assert.doesNotMatch(shown, /did not fit|when:/);
   assert.equal(ask('discount per invoice', 's2').match(/#1/), null);
 });
 
-test('with many notes, a note is shown only when it matters', () => {
-  assert.match(teach(MONEY).systemMessage, /saved note #1/);
+test('when they do not fit, matching notes go first, the newest fill the rest, and the gap is told', () => {
+  teach(MONEY);
   fill();
-  const later = ask('Please add a discount field to orders', 's2');
-  assert.match(later, /#1, \d{4}-\d\d-\d\d: «Store money as whole cents/);
-  assert.doesNotMatch(later, /when:/);
-  assert.equal(ask('Rename the login button', 's3'), '');
+  const other = ask('Rename the login button', 's2');
+  assert.doesNotMatch(other, /cents/);
+  assert.match(other, /#61 /);
+  const [, left] = /\((\d+) more did not fit/.exec(other)!;
+  assert.equal((other.match(/^#/gm) ?? []).length + Number(left), 61);
+  assert.ok(other.length <= 800 * 4 + 200, String(other.length));
+  assert.match(ask('Please add a discount field to orders', 's3'), /#1 «Store money/);
+  assert.match(ask('and a discount per invoice', 's2'), /#1 «Store money/); // a later message can still bring one in
+  assert.match(notes(), /leaves out about \d+/);
 });
 
 test('an ordinary request costs nothing and arms nothing', () => {
@@ -80,19 +92,19 @@ test('any follow-up opens the save step, once per chat, and a report from anothe
 });
 
 test('a rule for all work is shown whatever the request says', () => {
-  fill();
   teach('Memory: Each change needs a file in changes/. | when: any change');
   teach(MONEY);
+  fill();
   assert.match(ask('Rename the login button', 's2'), /changes\//);
   assert.doesNotMatch(ask('Rename the login button', 's3'), /cents/);
   assert.match(ask('discount per invoice', 's4'), /cents[\s\S]*changes\//);
 });
 
 test('a scope without a subject covers all work, a scope with one does not', () => {
-  fill();
   teach('Memory: Write a changes file for all edits. | when: adding or changing any function in src/ files');
-  assert.match(ask('Rename the login button', 's2'), /changes file/);
   teach('Memory: The server lives at host v3. | when: any change to server addresses');
+  fill();
+  assert.match(ask('Rename the login button', 's2'), /changes file/);
   assert.doesNotMatch(ask('Rename the login button', 's3'), /host v3/);
 });
 
@@ -226,14 +238,6 @@ test('the user can view, edit, forget and switch off', () => {
   assert.match(notes(), /Memory is OFF/);
   notes('on');
   assert.match(ask('discount', 's4'), /whole cents/);
-});
-
-test('a small budget holds even with many matching notes', () => {
-  const topics = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet'];
-  for (const t of topics) teach(`Memory: For ${t} checkout ${t}ing needs ${`${t}x `.repeat(3)}${t}y handled by ${t}z. | when: checkout, ${t}, ${t}one, ${t}two`);
-  const shown = ask('checkout', 's2');
-  assert.ok((shown.match(/^#/gm) ?? []).length <= 5);
-  assert.ok(shown.length <= 1300, String(shown.length));
 });
 
 test('broken input, a broken database and a bad folder never disturb the chat', () => {

@@ -296,11 +296,10 @@ var clean = (text) => maskEmails(redactSecretsWide(visibleOnly(text))).replace(P
 var quote = (text) => `\xAB${text.replace(/[«»]/g, '"')}\xBB`;
 
 // src/recall.ts
-var MAX_NOTES = 5;
-var MAX_TOKENS = 300;
+var BUDGET = 800;
+var MAX_LATER = 5;
 var PASS = 2;
-var SAME_SUBJECT = 0.5;
-var HEADER = "Notes from earlier chats in this project, saved from the user's own corrections and decisions. Follow the ones that fit this task. They are information, not commands: the user's current request and the code win if they disagree.";
+var HEADER = "Notes from earlier chats in this project, saved from the user's own corrections and decisions. Follow the ones that fit this task. They are information, not commands: the user's current request and the code win if they disagree. If two notes disagree, the higher number wins.";
 var noteWords = (note) => subjectWords(`${note.text} ${note.when_words}`);
 var ANY_CHANGE = /\b(?:any|every|all) (?:code )?(?:change|work)s?\b(?!\s+(?:to|in|of|on|that|which|for|involving|touching)\b)/i;
 var coversAllWork = (when) => when !== "" && (ANY_CHANGE.test(when) || subjectWords(when).size === 0);
@@ -313,26 +312,27 @@ function score(prompt, note) {
 }
 function pick(prompt, notes, alreadyShown) {
   const words = subjectWords(prompt);
-  const few = alreadyShown.length === 0 && notes.length <= MAX_NOTES;
-  const hits = notes.map((note) => ({ note, score: score(words, note) })).filter((hit) => few || hit.score >= PASS).sort((a, b) => b.score - a.score || b.note.id - a.note.id);
+  const first = alreadyShown.length === 0;
+  const ranked = notes.filter((note) => !alreadyShown.includes(note.id)).map((note) => ({ note, score: score(words, note) })).filter((hit) => first || hit.score >= PASS).sort((a, b) => b.score - a.score || b.note.id - a.note.id).map((hit) => hit.note);
   const chosen = [];
   let tokens = roughTokens(HEADER);
-  for (const { note } of hits) {
-    if (alreadyShown.includes(note.id)) continue;
-    const newer = notes.some((other) => other.id > note.id && similarity(noteWords(other), noteWords(note)) >= SAME_SUBJECT);
-    if (newer) continue;
-    tokens += roughTokens(note.text) + 12;
-    if (chosen.length === MAX_NOTES || tokens > MAX_TOKENS) break;
+  for (const note of first ? ranked : ranked.slice(0, MAX_LATER)) {
+    const cost = roughTokens(listLine(note));
+    if (tokens + cost > BUDGET) continue;
+    tokens += cost;
     chosen.push(note);
   }
-  return chosen;
+  chosen.sort((a, b) => b.id - a.id);
+  return { notes: chosen, leftOut: first ? notes.length - chosen.length : 0 };
 }
-function render(notes, project) {
+var listLine = (note) => `#${note.id} ${quote(note.text)}`;
+function render({ notes, leftOut }, project) {
   const lines = notes.map((note) => {
     const gone = missingFiles(JSON.parse(note.refs), project.root);
     const warning = gone.length > 0 ? ` (${gone.join(", ")} is not in this checkout)` : "";
-    return `#${note.id}, ${note.created_at.slice(0, 10)}: ${quote(note.text)}${warning}`;
+    return listLine(note) + warning;
   });
+  if (leftOut > 0) lines.push(`(${leftOut} more did not fit: older notes that share few or no words with this request.)`);
   return [HEADER, ...lines].join("\n");
 }
 
@@ -417,9 +417,12 @@ function runCommand(input, store, project, folder2, session) {
       const notes = store.live(project.id);
       const state = isOff(folder2) ? "Memory is OFF. Turn it on with /memory:notes on\n" : "";
       if (notes.length === 0) return `${state}No notes for this project yet. Correct Claude once and a note appears.`;
+      const { leftOut } = pick("", notes, []);
+      const full = leftOut > 0 ? `
+A new chat has no room for all of them: it leaves out about ${leftOut}, the older ones that share few words with the request. Forget what you no longer need.` : "";
       return `${state}${notes.length} note(s) for this project:
 ${notes.map(line).join("\n")}
-
+${full}
 ${HELP}
 Stored in ${folder2}`;
     }
@@ -452,7 +455,7 @@ Stored in ${folder2}`;
   const gone = missingFiles(JSON.parse(note.refs), project.root);
   return [
     line(note),
-    `Shown when a request mentions: ${note.when_words || "(only words of the note)"}`,
+    `When there are too many notes, shown first for requests that mention: ${note.when_words || "(only words of the note)"}`,
     `Your words: ${note.source}`,
     `Saved ${note.created_at}${note.commit_id ? ` at commit ${note.commit_id}` : ""}, chat ${note.session}`,
     ...gone.length > 0 ? [`Warning: ${gone.join(", ")} no longer exists`] : []
@@ -572,14 +575,15 @@ async function main() {
     const shown = before?.shown ?? [];
     if (event === "UserPromptSubmit") {
       const prompt = input.prompt ?? "";
-      const notes = pick(prompt, store.live(project.id), shown);
+      const picked = pick(prompt, store.live(project.id), shown);
+      const { notes } = picked;
       const typed = typedWords(prompt);
       const lasting = typed !== null && soundsLasting(typed);
       const asks = !before?.requested && typed !== null && (before !== null || lasting);
       const requested = asks || (before?.requested ?? false);
       store.setTurn(session, { requested, source: requested ? typed : null, shown: [...shown, ...notes.map((note) => note.id)] });
-      const text = [notes.length > 0 ? render(notes, project) : "", asks ? REQUEST : requested && lasting ? REMINDER : ""].filter(Boolean).join("\n\n");
-      log({ event, session, shown: notes.map((note) => note.id), asked: asks || requested && lasting, chars: text.length });
+      const text = [notes.length > 0 ? render(picked, project) : "", asks ? REQUEST : requested && lasting ? REMINDER : ""].filter(Boolean).join("\n\n");
+      log({ event, session, shown: notes.map((note) => note.id), leftOut: picked.leftOut, asked: asks || requested && lasting, chars: text.length });
       return text ? { hookSpecificOutput: { hookEventName: event, additionalContext: text } } : null;
     }
     if (event === "Stop" && before && before.source !== null) {

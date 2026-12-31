@@ -2,6 +2,7 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { save } from './capture.ts';
 import { missingFiles, type Project } from './project.ts';
+import { pick } from './recall.ts';
 import type { Note, Store } from './store.ts';
 
 const COMMAND = /^\s*\/memory:notes\b\s*([\s\S]*)$/;
@@ -25,7 +26,9 @@ export function runCommand(input: string, store: Store, project: Project, folder
       const notes = store.live(project.id);
       const state = isOff(folder) ? 'Memory is OFF. Turn it on with /memory:notes on\n' : '';
       if (notes.length === 0) return `${state}No notes for this project yet. Correct Claude once and a note appears.`;
-      return `${state}${notes.length} note(s) for this project:\n${notes.map(line).join('\n')}\n\n${HELP}\nStored in ${folder}`;
+      const { leftOut } = pick('', notes, []);
+      const full = leftOut > 0 ? `\nA new chat has no room for all of them: it leaves out about ${leftOut}, the older ones that share few words with the request. Forget what you no longer need.` : '';
+      return `${state}${notes.length} note(s) for this project:\n${notes.map(line).join('\n')}\n${full}\n${HELP}\nStored in ${folder}`;
     }
     case 'history':
       return store.all(project.id).map(line).join('\n') || 'No notes for this project yet.';
@@ -56,7 +59,7 @@ export function runCommand(input: string, store: Store, project: Project, folder
   const gone = missingFiles(JSON.parse(note.refs), project.root);
   return [
     line(note),
-    `Shown when a request mentions: ${note.when_words || '(only words of the note)'}`,
+    `When there are too many notes, shown first for requests that mention: ${note.when_words || '(only words of the note)'}`,
     `Your words: ${note.source}`,
     `Saved ${note.created_at}${note.commit_id ? ` at commit ${note.commit_id}` : ''}, chat ${note.session}`,
     ...(gone.length > 0 ? [`Warning: ${gone.join(', ')} no longer exists`] : []),

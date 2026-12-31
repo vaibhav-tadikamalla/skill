@@ -49,15 +49,16 @@ async function main(): Promise<unknown> {
     const shown = before?.shown ?? [];
     if (event === 'UserPromptSubmit') {
       const prompt = input.prompt ?? '';
-      const notes = pick(prompt, store.live(project.id), shown);
+      const picked = pick(prompt, store.live(project.id), shown);
+      const { notes } = picked;
       const typed = typedWords(prompt);
       const lasting = typed !== null && soundsLasting(typed);
       // A follow-up is where people correct, often in words no pattern knows. A first message alone stays free.
       const asks = !before?.requested && typed !== null && (before !== null || lasting);
       const requested = asks || (before?.requested ?? false);
       store.setTurn(session, { requested, source: requested ? typed : null, shown: [...shown, ...notes.map((note) => note.id)] });
-      const text = [notes.length > 0 ? render(notes, project) : '', asks ? REQUEST : requested && lasting ? REMINDER : ''].filter(Boolean).join('\n\n');
-      log({ event, session, shown: notes.map((note) => note.id), asked: asks || (requested && lasting), chars: text.length });
+      const text = [notes.length > 0 ? render(picked, project) : '', asks ? REQUEST : requested && lasting ? REMINDER : ''].filter(Boolean).join('\n\n');
+      log({ event, session, shown: notes.map((note) => note.id), leftOut: picked.leftOut, asked: asks || (requested && lasting), chars: text.length });
       return text ? { hookSpecificOutput: { hookEventName: event, additionalContext: text } } : null;
     }
     if (event === 'Stop' && before && before.source !== null) {

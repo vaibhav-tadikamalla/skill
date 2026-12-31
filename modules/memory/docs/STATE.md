@@ -12,9 +12,8 @@ Updated 2026-12-31, after milestone 1.
   - Haiku, new project: module 0/12, one sentence 6/12 (rounds 6 and 7). Built-in memory 12/12 (rounds 1 and 4).
 - **Extra cost without need for memory (Haiku, round 12):** +1.6%, range -2.4% to +5.8%.
 - **Exam 1:** used once, see above. **Exam 2:** written before the next change, not opened.
-- **Next:** word search is the weak point. Four of the module's 7 mistakes in Haiku rounds with 20 notes were notes saved and never shown, and the exam miss is the same.
-  Round 21: show all notes as a short list up to a fixed budget (try about 20 notes), and search only above that. Measure the extra cost again (`--crowd --both`),
-  because this gives up part of "load almost nothing". Also test 60 or more notes.
+- **Now:** round 21 (Haiku, 20 notes, three sides, 39 chats) judges the new list of all notes. Then hippo (at most 20 chats), freeze, exam 2.
+- **Why the list:** word search is the weak point. Four of the module's 7 mistakes in Haiku rounds with 20 notes were notes saved and never shown, and the exam miss is the same.
 - **Open problems:**
   - GitHub refuses the push: the Claude GitHub App needs access to this repository. Work is only in this session and in the backup file sent to the user.
   - hippo-memory is not measured, see `eval/README.md`.
