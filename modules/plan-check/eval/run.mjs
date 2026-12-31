@@ -88,7 +88,7 @@ async function one({ arm, task, rep }) {
     cost: Math.max(...parts.map(p => p.total_cost_usd ?? 0)), turns: parts.reduce((s, p) => s + (p.num_turns ?? 0), 0), seconds,
     tokens: { in: u('input_tokens'), write: u('cache_creation_input_tokens'), read: u('cache_read_input_tokens'), out: u('output_tokens') },
     replies: parts.length - 1, error: parts.find(p => p.is_error)?.error ?? parts.find(p => p.is_error)?.result?.slice(0, 120),
-    used: { brief: lines.some(l => /plan-check: fit effort/.test(JSON.stringify(l.attachment ?? ''))), gate: lines.filter(l => l.attachment?.type === 'hook_additional_context' && l.attachment.hookName === 'Stop').map(l => l.attachment.content.join('').split('\n- ').slice(1).map(s => s.slice(0, 60))), webcheck: tool.filter(t => /webcheck\.js/.test(t.input?.command ?? '')).length, skills: tool.filter(t => t.name === 'Skill').map(t => t.input?.skill) },
+    used: { brief: lines.some(l => /plan-check:\\n- Tiny/.test(JSON.stringify(l.attachment ?? ''))), gate: lines.filter(l => l.attachment?.type === 'hook_additional_context' && l.attachment.hookName === 'Stop').map(l => l.attachment.content.join('').split('\n- ').slice(1).map(s => s.slice(0, 60))), webcheck: tool.filter(t => /webcheck\.js/.test(t.input?.command ?? '')).length, skills: tool.filter(t => t.name === 'Skill').map(t => t.input?.skill) },
     peeked: tool.some(t => /home\/user\/skill|check\.mjs|solution\.sh/.test(JSON.stringify(t.input))), session: id,
   };
   if (log) cpSync(log, join(outDir, `${name}.jsonl`));
