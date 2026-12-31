@@ -137,7 +137,6 @@ const OVERFLOW = `(() => {
 })()`;
 const BUTTONS = `(() => { window.__pc = [...document.querySelectorAll('button,[role=button],input[type=button],input[type=submit]')].filter(b => !b.disabled && b.getBoundingClientRect().width > 0).slice(0, 25);
   return window.__pc.map(b => (b.textContent || b.value || b.id || b.getAttribute('aria-label') || '?').trim().slice(0, 30)); })()`;
-const STATE = `(document.documentElement.outerHTML.length + '|' + document.documentElement.outerHTML + [...document.querySelectorAll('input,select,textarea')].map(e => e.value + e.checked).join('|') + location.href + scrollX + ',' + scrollY + (document.querySelector(':invalid') && document.activeElement?.matches(':invalid') ? 'invalid' : ''))`;
 const clean = (s) => s.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').trim().slice(0, 180);
 /** Groups repeats, keeps first-seen order, cuts the list. */
 export function report(found) {
@@ -249,16 +248,30 @@ export async function check(target) {
         await wait(150);
         found.push(...await run(OVERFLOW) ?? []);
         await size(1280, 800, false);
+        // A button is dead when neither it nor anything around it listens for a click.
+        const listens = async (i) => {
+            if (await run(`(b => !!b.form && b.type !== 'button' || !!b.closest('summary,label,a[href]') || b.hasAttribute('popovertarget') || b.hasAttribute('commandfor'))(window.__pc[${i}])`))
+                return true;
+            const nodes = (await page.send('Runtime.evaluate', { expression: `(b => { const a = []; for (let e = b; e; e = e.parentNode || e.host) a.push(e); return a.concat(window); })(window.__pc[${i}])` })).result.objectId;
+            const { result } = await page.send('Runtime.getProperties', { objectId: nodes, ownProperties: true });
+            for (const p of result) {
+                if (!p.value?.objectId || !/^\d+$/.test(p.name))
+                    continue;
+                const { listeners } = await page.send('DOMDebugger.getEventListeners', { objectId: p.value.objectId });
+                if (listeners.some(l => /^(click|mousedown|mouseup|pointerdown|pointerup)$/.test(l.type)))
+                    return true;
+            }
+            return false;
+        };
         const names = await run(BUTTONS) ?? [];
+        for (let i = 0; i < names.length; i++)
+            if (!await listens(i))
+                found.push(`button has no click handler: "${names[i]}"`);
         for (let i = 0; i < names.length; i++) {
-            const before = await run(STATE), errors = found.length, seenLoads = loads;
             doing = names[i];
             await run(`window.__pc && window.__pc[${i}] && window.__pc[${i}].isConnected && window.__pc[${i}].click()`);
             await settle();
-            const same = loads === seenLoads && await run(STATE) === before;
             doing = '';
-            if (same && found.length === errors)
-                found.push(`button does nothing visible: "${names[i]}"`);
             if (await run('!window.__pc')) {
                 await open();
                 await run(BUTTONS);

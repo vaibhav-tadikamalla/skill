@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url';
 
 export function brief(webcheckPath: string): string {
   return [
-    'plan-check: fit effort to the size of the task.',
-    '- Tiny fix: just do it. Otherwise, before coding, list in a few lines (one page at most for large work) what must be true when done, including what the request and the project\'s own docs and conventions only imply.',
-    '- Ask only when a wrong guess would change the result and the project does not hold the answer: at most 3 questions, each with a suggested default, before editing.',
-    '- Bug: find the cause before fixing, and look for the same fault elsewhere.',
-    '- Before saying done, run something that proves each item. Never weaken a test to pass it. After 3 failed tries, stop and say what is still broken.',
-    `- Web page: node "${webcheckPath}" <file.html | localhost URL> lists script errors, failed requests, dead buttons and layout faults.`,
+    'plan-check:',
+    '- Tiny fix: just do it, nothing extra.',
+    '- Otherwise read the project\'s docs and rules first. Then note in 2-5 short lines what must be true at the end, including edge cases and every other place the change touches.',
+    '- If a fact only the user can know is missing and a wrong guess would matter, stop before editing and ask: at most 3 questions, each with a suggested default. Do not build a placeholder instead.',
+    '- Bug: fix the cause where it starts, so that nothing else can hit it.',
+    '- Prove those lines with one short run after the last edit. Do not repeat checks that passed. Never weaken a test. After 3 failed tries, stop and say what is still broken.',
+    `- Web page: node "${webcheckPath}" <file.html | localhost URL> lists its faults.`,
   ].join('\n');
 }
 

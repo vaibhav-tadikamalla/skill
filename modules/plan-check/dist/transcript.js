@@ -60,6 +60,14 @@ export function readRequest(logPath, cwd, finalMessage) {
         if (!original.has(p))
             original.set(p, r.originalFile);
     }
+    // Files born during this session are Claude's own, however they were made.
+    const sessionAt = Date.parse(entries.find(e => e.timestamp)?.timestamp ?? '') || startAt;
+    const born = (p) => { try {
+        return statSync(p).birthtimeMs;
+    }
+    catch {
+        return 0;
+    } };
     const uses = new Map();
     const commands = [];
     const before = new Map();
@@ -123,12 +131,13 @@ export function readRequest(logPath, cwd, finalMessage) {
         const now = readText(p);
         if (now === old)
             continue;
+        const mine = old !== null && born(p) >= sessionAt && !tracked.includes(relative(root, p));
         if (now === null && existsSync(p))
             continue; // too large to judge
         const rel = relative(root || cwd, p);
         if (isAbsolute(rel) || rel.startsWith('..'))
             continue; // scratch files outside the project
-        changes.push({ path: rel, before: old, after: now });
+        changes.push({ path: rel, before: mine ? null : old, after: now });
         if (now !== null && isCode(p))
             lastChangeAt = Math.max(lastChangeAt, statSync(p).mtimeMs);
     }

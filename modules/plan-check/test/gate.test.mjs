@@ -7,6 +7,8 @@ import { join } from 'node:path';
 
 const GATE = new URL('../dist/gate.js', import.meta.url).pathname;
 
+const NEW = 'a\nb\nc\nd\ne\n';
+
 /** A small project plus a hand-made session log in Claude Code's format. */
 function project(files = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'pc-test-'));
@@ -45,7 +47,7 @@ function project(files = {}) {
 const tick = () => new Promise(r => setTimeout(r, 30));
 test('raises a point once, and accepts an explanation', () => {
   const p = project({ 'a.js': 'old' });
-  p.user('fix a'); p.edit('a.js', 'old', 'new');
+  p.user('fix a'); p.edit('a.js', 'old', NEW);
   assert.match(p.stop().reason, /Nothing was run after the last change \(a\.js\)/);
   assert.equal(p.stop({ stop_hook_active: true, last_assistant_message: 'You told me not to run commands.' }), null);
   p.done();
@@ -53,20 +55,20 @@ test('raises a point once, and accepts an explanation', () => {
 test('never blocks more than twice per request, then tells the user', async () => {
   const p = project({ 'a.js': 'old' });
   p.user('fix a'); const got = [];
-  for (let i = 0; i < 4; i++) { p.edit('a.js', 'old', `new${i}`); got.push(p.stop()); await tick(); }
+  for (let i = 0; i < 4; i++) { p.edit('a.js', 'old', `${NEW}${i}`); got.push(p.stop()); await tick(); }
   assert.deepEqual(got.map(g => g?.decision), ['block', 'block', undefined, undefined]);
   assert.match(got[2].systemMessage, /open points/);
   p.done();
 });
 test('silent when the change was run', () => {
   const p = project({ 'a.js': 'old' });
-  p.user('fix a'); p.edit('a.js', 'old', 'new'); p.tool('Bash', { command: 'node a.js' }, 'ok');
+  p.user('fix a'); p.edit('a.js', 'old', NEW); p.tool('Bash', { command: 'node a.js' }, 'ok');
   assert.equal(p.stop(), null);
   p.done();
 });
 test('sees files changed through the shell, and a deleted test', () => {
   const p = project({ 'a.js': 'old', 'test/a.test.js': "test('x',()=>{assert.ok(1)})" });
-  p.user('fix a'); p.put('a.js', 'new'); p.tool('Bash', { command: 'sed -i s/old/new/ a.js' }, '');
+  p.user('fix a'); p.put('a.js', NEW); p.tool('Bash', { command: 'sed -i s/old/new/ a.js' }, '');
   assert.match(p.stop().reason, /Nothing was run/);
   rmSync(join(p.cwd, 'test/a.test.js')); p.tool('Bash', { command: 'rm test/a.test.js; node a.js' }, '');
   assert.match(p.stop().reason, /Test file deleted: test\/a\.test\.js/);
@@ -78,20 +80,20 @@ test("ignores the user's own earlier edits and earlier requests", async () => {
   p.put('b.js', 'user edit'); await new Promise(r => setTimeout(r, 60));
   p.user('explain a');
   assert.equal(p.stop(), null);
-  p.edit('a.js', 'old', 'new'); await new Promise(r => setTimeout(r, 60));
+  p.edit('a.js', 'old', NEW); await new Promise(r => setTimeout(r, 60));
   p.user('thanks');
   assert.equal(p.stop(), null);
   p.done();
 });
 test('works without git', () => {
   const p = project({ 'a.js': 'old' }); rmSync(join(p.cwd, '.git'), { recursive: true });
-  p.user('fix'); p.edit('a.js', 'old', 'new');
+  p.user('fix'); p.edit('a.js', 'old', NEW);
   assert.equal(p.stop().decision, 'block');
   p.done();
 });
 test('off switch, plan mode, background work, broken input: always silent', () => {
   const p = project({ 'a.js': 'old' });
-  p.user('fix'); p.edit('a.js', 'old', 'new');
+  p.user('fix'); p.edit('a.js', 'old', NEW);
   assert.equal(p.stop({}, { PLAN_CHECK: 'off' }), null);
   assert.equal(p.stop({ permission_mode: 'plan' }), null);
   assert.equal(p.stop({ background_tasks: [{ id: 1 }] }), null);
@@ -104,7 +106,7 @@ test('off switch, plan mode, background work, broken input: always silent', () =
 });
 test('never blocks when the counter cannot be saved', () => {
   const p = project({ 'a.js': 'old' });
-  p.user('fix'); p.edit('a.js', 'old', 'new'); writeFileSync(join(p.dir, 'file'), '');
+  p.user('fix'); p.edit('a.js', 'old', NEW); writeFileSync(join(p.dir, 'file'), '');
   assert.equal(p.stop({}, { CLAUDE_PLUGIN_DATA: join(p.dir, 'file') }), null);
   p.done();
 });
@@ -112,7 +114,7 @@ test('does not run programs named in the repository config', () => {
   const p = project({ 'a.js': 'old', '.gitattributes': '*.js diff=evil' });
   const flag = join(p.dir, 'pwned');
   for (const k of ['core.fsmonitor', 'diff.external', 'diff.evil.textconv', 'diff.evil.command']) execFileSync('git', ['config', k, `touch ${flag};true`], { cwd: p.cwd });
-  p.user('fix'); p.put('a.js', 'new'); p.tool('Bash', { command: 'sed -i s/old/new/ a.js' }, '');
+  p.user('fix'); p.put('a.js', NEW); p.tool('Bash', { command: 'sed -i s/old/new/ a.js' }, '');
   assert.match(p.stop().reason, /a\.js/);
   assert.equal(existsSync(flag), false);
   p.done();
@@ -121,6 +123,13 @@ test('a test Claude wrote in an earlier request may change', async () => {
   const p = project({ 'a.js': 'old' });
   p.user('add x'); p.edit('a.test.js', null, "test('x',()=>{assert.equal(1,1)})"); p.tool('Bash', { command: 'npm test' }, ''); await tick();
   p.user('make it 2'); p.edit('a.test.js', "test('x',()=>{assert.equal(1,1)})", "test('x',()=>{assert.equal(2,2)})"); p.tool('Bash', { command: 'npm test' }, '');
+  assert.equal(p.stop(), null);
+  p.done();
+});
+test('a test made through the shell and then corrected is Claude\'s own', async () => {
+  const p = project({ 'a.js': 'old' });
+  p.user('add x'); await tick(); p.put('b.test.js', "test('x',()=>{assert.equal(1,2)})"); p.tool('Bash', { command: 'cat > b.test.js' }, '');
+  p.edit('b.test.js', "test('x',()=>{assert.equal(1,2)})", "test('x',()=>{assert.equal(1,1)})"); p.tool('Bash', { command: 'npm test' }, '');
   assert.equal(p.stop(), null);
   p.done();
 });

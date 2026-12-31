@@ -7,7 +7,7 @@ const skip = findChrome() ? false : 'no Chrome here';
 
 test('finds planted faults', { skip }, async () => {
   const out = (await check(page('bad.html'))).join('\n');
-  for (const want of ["null (reading 'foo')", 'console error: bad thing', 'GET /api/x -> 404', 'broken image: missing.png', 'field without label: #n', 'label points to a missing field', 'missing section: #gone', 'dead link: nofile.html', '"NaN" is shown', 'does nothing visible: "Dead"', 'boom is not defined', 'scrolls sideways', 'no viewport']) assert.ok(out.includes(want), `${want}\n---\n${out}`);
+  for (const want of ["null (reading 'foo')", 'console error: bad thing', 'GET /api/x -> 404', 'broken image: missing.png', 'field without label: #n', 'label points to a missing field', 'missing section: #gone', 'dead link: nofile.html', '"NaN" is shown', 'no click handler: "Dead"', 'boom is not defined', 'scrolls sideways', 'no viewport']) assert.ok(out.includes(want), `${want}\n---\n${out}`);
   assert.ok(!out.includes('"Fine"'));
 });
 test('quiet on a good page', { skip }, async () => assert.deepEqual(await check(page('good.html')), []));

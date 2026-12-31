@@ -6,5 +6,5 @@
   "tools": [],
   "commands": ["node dist/webcheck.js <file.html | localhost URL>"],
   "hooks": ["SessionStart", "Stop"],
-  "always_on_tokens": null
+  "always_on_tokens": 283
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { findings, runsSomething, testFailed, describe as say } from '../dist/analyze.js';
 
 const facts = o => ({ changes: [], commands: [], lastChangeAt: 100, otherProof: false, finalMessage: 'Done.', testText: '', ...o });
-const src = { path: 'src/a.js', before: 'a', after: 'b' };
+const src = { path: 'src/a.js', before: 'a', after: 'b\nc\nd\ne' };
 const ran = (command, o = {}) => ({ command, ok: true, output: '', at: 200, ...o });
 const kinds = o => findings(facts(o)).map(f => f.kind);
 
@@ -19,6 +19,15 @@ test('code changed and nothing run', () => {
 test('code changed and something run', () => {
   assert.deepEqual(kinds({ changes: [src], commands: [ran('npm test')] }), []);
   assert.deepEqual(kinds({ changes: [src], otherProof: true }), []);
+});
+test('a tiny change needs no proof, but a failing test still counts', () => {
+  const tiny = { path: 'src/a.js', before: 'x\na\ny', after: 'x\nb\ny' };
+  assert.deepEqual(kinds({ changes: [tiny] }), []);
+  assert.deepEqual(kinds({ changes: [tiny], commands: [ran('npm test', { ok: false })] }), ['tests-fail']);
+});
+test('running new tests against the old code is not a failure', () => {
+  const runs = [ran('npm test', { output: '# fail 0' }), ran('npm test', { at: 300, ok: false })];
+  assert.deepEqual(kinds({ changes: [src], commands: runs }), []);
 });
 test('passive and active commands', () => {
   for (const c of ['ls -la', 'cat a.js | head', 'git status; git diff', 'cd x && grep -n foo a.js', "cat > a.js <<'EOF'\nnode x\nEOF", 'FOO=1 echo hi', 'echo a > b 2>&1']) assert.equal(runsSomething(c), false, c);
