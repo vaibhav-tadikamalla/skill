@@ -335,9 +335,8 @@ function render(notes, project) {
 }
 
 // src/capture.ts
-var REQUEST = `If the user's message states something lasting about this project or how they want work done (a correction, rule, decision or fact that a new chat would get wrong), end your final reply with this line:
-Memory: <one plain sentence that makes sense alone: what to do, and why if known> | when: <8 to 12 words that a future request or file name would contain when this matters>
-If it changes a note you were shown, start it with "Memory (replaces #<number>):". Leave the line out for one-off requests and for secrets.`;
+var REQUEST = 'The memory plugin saves lessons for later chats. It only reads the last lines of your final reply. In this chat, whenever a message from the user corrects how you did something, or states a rule, decision or changed fact about this project, finish that reply with:\nMemory: <one plain sentence that makes sense alone: what to do, and why if known> | when: <8 to 12 words that a future request or file name would contain when this matters>\nIf it changes a note you were shown, start it with "Memory (replaces #<number>):". Check this last, after all other work: without the line the user has to repeat the correction in the next chat. No line for one-off wishes and never a secret.';
+var REMINDER = 'If this message holds a lasting rule, decision or changed fact, end your final reply with the "Memory: ... | when: ..." line.';
 var SIGNALS = [
   /^\W*(?:no|nope|wrong|stop|wait|hmm|actually)\b/i,
   /\b(?:not (?:like that|what|how|right|correct)|that'?s (?:wrong|not|incorrect)|incorrect|mistake)\b/i,
@@ -350,13 +349,11 @@ var SIGNALS = [
   /\b(?:has|have|is|are|was) (?:now |been )?(?:changed|replaced|deprecated|renamed|moved|migrated|switched)\b/i
 ];
 function typedWords(prompt) {
-  if (/^\s*<(?!pasted_content)[a-z][\w-]*[\s>]/i.test(prompt)) return "";
-  return prompt.replace(/<pasted_content[\s\S]*?(?:<\/pasted_content[^>]*>|$)/gi, " ").replace(/```[\s\S]*?(?:```|$)/g, " ");
+  if (/^\s*<(?!pasted_content)[a-z][\w-]*[\s>]/i.test(prompt)) return null;
+  const typed = prompt.replace(/<pasted_content[\s\S]*?(?:<\/pasted_content[^>]*>|$)/gi, " ").replace(/```[\s\S]*?(?:```|$)/g, " ");
+  return clip(clean(oneLine(typed)), 400) || null;
 }
-function lesson(prompt) {
-  const typed = typedWords(prompt);
-  return SIGNALS.some((re) => re.test(typed)) ? clip(clean(oneLine(typed)), 400) : null;
-}
+var soundsLasting = (typed) => SIGNALS.some((re) => re.test(typed));
 var LINE = /^[\s>*_`-]*Memory(?:\s*\(replaces\s+((?:#?\d+[\s,and]*)+)\))?\s*:[*_`]*\s*(.+)$/i;
 function memoryLines(reply) {
   const found = [];
@@ -479,7 +476,7 @@ var Store = class {
         refs TEXT NOT NULL, source TEXT NOT NULL, session TEXT NOT NULL, commit_id TEXT, created_at TEXT NOT NULL,
         replaced_by INTEGER);
       CREATE INDEX IF NOT EXISTS notes_live ON notes (project) WHERE replaced_by IS NULL;
-      CREATE TABLE IF NOT EXISTS turns (session TEXT PRIMARY KEY, asked TEXT, shown TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS turns (session TEXT PRIMARY KEY, requested INTEGER NOT NULL, source TEXT, shown TEXT NOT NULL, at INTEGER NOT NULL);
     `);
   }
   close() {
@@ -531,12 +528,13 @@ var Store = class {
       return Number(changes);
     });
   }
+  /** Null for the first message of a chat. */
   turn(session) {
-    const row = this.db.prepare("SELECT asked, shown FROM turns WHERE session = ?").get(session);
-    return row ? { asked: row.asked, shown: JSON.parse(row.shown) } : { asked: null, shown: [] };
+    const row = this.db.prepare("SELECT requested, source, shown FROM turns WHERE session = ?").get(session);
+    return row ? { requested: row.requested === 1, source: row.source, shown: JSON.parse(row.shown) } : null;
   }
   setTurn(session, turn) {
-    this.db.prepare("INSERT OR REPLACE INTO turns (session, asked, shown, at) VALUES (?, ?, ?, ?)").run(session, turn.asked, JSON.stringify(turn.shown), Date.now());
+    this.db.prepare("INSERT OR REPLACE INTO turns (session, requested, source, shown, at) VALUES (?, ?, ?, ?, ?)").run(session, turn.requested ? 1 : 0, turn.source, JSON.stringify(turn.shown), Date.now());
     this.db.prepare("DELETE FROM turns WHERE at < ?").run(Date.now() - 30 * DAY);
   }
 };
@@ -568,21 +566,25 @@ async function main() {
       log({ event, session, command: command.split(/\s/)[0] || "list" });
       return { decision: "block", reason: runCommand(command, store, project, folder, session), hookSpecificOutput: { hookEventName: event, suppressOriginalPrompt: true } };
     }
-    const turn = store.turn(session);
+    const before = store.turn(session);
+    const shown = before?.shown ?? [];
     if (event === "UserPromptSubmit") {
       const prompt = input.prompt ?? "";
-      const notes = pick(prompt, store.live(project.id), turn.shown);
-      const asked = lesson(prompt);
-      store.setTurn(session, { asked, shown: [...turn.shown, ...notes.map((note) => note.id)] });
-      const parts = [...notes.length > 0 ? [render(notes, project)] : [], ...asked === null ? [] : [REQUEST]];
-      const text = parts.join("\n\n");
-      log({ event, session, shown: notes.map((note) => note.id), asked: asked !== null, chars: text.length });
+      const notes = pick(prompt, store.live(project.id), shown);
+      const typed = typedWords(prompt);
+      const lasting = typed !== null && soundsLasting(typed);
+      const asks = !before?.requested && typed !== null && (before !== null || lasting);
+      const requested = asks || (before?.requested ?? false);
+      store.setTurn(session, { requested, source: requested ? typed : null, shown: [...shown, ...notes.map((note) => note.id)] });
+      const text = [notes.length > 0 ? render(notes, project) : "", asks ? REQUEST : requested && lasting ? REMINDER : ""].filter(Boolean).join("\n\n");
+      log({ event, session, shown: notes.map((note) => note.id), asked: asks || requested && lasting, chars: text.length });
       return text ? { hookSpecificOutput: { hookEventName: event, additionalContext: text } } : null;
     }
-    if (event === "Stop" && turn.asked !== null) {
-      const results = memoryLines(input.last_assistant_message ?? "").map((written) => save(store, project, session, turn.asked, written));
+    if (event === "Stop" && before && before.source !== null) {
+      const source = before.source;
+      const results = memoryLines(input.last_assistant_message ?? "").map((written) => save(store, project, session, source, written));
       const saved = results.flatMap((r) => "id" in r ? [r] : []);
-      store.setTurn(session, { asked: null, shown: [...turn.shown, ...saved.map((r) => r.id)] });
+      store.setTurn(session, { ...before, source: null, shown: [...shown, ...saved.map((r) => r.id)] });
       log({ event, session, saved: saved.map((r) => r.id), replaced: saved.flatMap((r) => r.replaced), refused: results.length - saved.length });
       if (results.length === 0) return null;
       const say = results.map(

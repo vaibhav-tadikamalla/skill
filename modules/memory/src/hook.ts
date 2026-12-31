@@ -2,7 +2,7 @@
 // Rule: whatever goes wrong here, the user's work goes on. So every failure is logged and the exit code is always 0.
 import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { lesson, memoryLines, REQUEST, save } from './capture.ts';
+import { memoryLines, REMINDER, REQUEST, save, soundsLasting, typedWords } from './capture.ts';
 import { commandIn, isOff, runCommand } from './commands.ts';
 import { findProject, notesFolder } from './project.ts';
 import { pick, render } from './recall.ts';
@@ -45,21 +45,26 @@ async function main(): Promise<unknown> {
       log({ event, session, command: command.split(/\s/)[0] || 'list' });
       return { decision: 'block', reason: runCommand(command, store, project, folder, session), hookSpecificOutput: { hookEventName: event, suppressOriginalPrompt: true } };
     }
-    const turn = store.turn(session);
+    const before = store.turn(session);
+    const shown = before?.shown ?? [];
     if (event === 'UserPromptSubmit') {
       const prompt = input.prompt ?? '';
-      const notes = pick(prompt, store.live(project.id), turn.shown);
-      const asked = lesson(prompt);
-      store.setTurn(session, { asked, shown: [...turn.shown, ...notes.map((note) => note.id)] });
-      const parts = [...(notes.length > 0 ? [render(notes, project)] : []), ...(asked === null ? [] : [REQUEST])];
-      const text = parts.join('\n\n');
-      log({ event, session, shown: notes.map((note) => note.id), asked: asked !== null, chars: text.length });
+      const notes = pick(prompt, store.live(project.id), shown);
+      const typed = typedWords(prompt);
+      const lasting = typed !== null && soundsLasting(typed);
+      // A follow-up is where people correct, often in words no pattern knows. A first message alone stays free.
+      const asks = !before?.requested && typed !== null && (before !== null || lasting);
+      const requested = asks || (before?.requested ?? false);
+      store.setTurn(session, { requested, source: requested ? typed : null, shown: [...shown, ...notes.map((note) => note.id)] });
+      const text = [notes.length > 0 ? render(notes, project) : '', asks ? REQUEST : requested && lasting ? REMINDER : ''].filter(Boolean).join('\n\n');
+      log({ event, session, shown: notes.map((note) => note.id), asked: asks || (requested && lasting), chars: text.length });
       return text ? { hookSpecificOutput: { hookEventName: event, additionalContext: text } } : null;
     }
-    if (event === 'Stop' && turn.asked !== null) {
-      const results = memoryLines(input.last_assistant_message ?? '').map((written) => save(store, project, session, turn.asked!, written));
+    if (event === 'Stop' && before && before.source !== null) {
+      const source = before.source;
+      const results = memoryLines(input.last_assistant_message ?? '').map((written) => save(store, project, session, source, written));
       const saved = results.flatMap((r) => ('id' in r ? [r] : []));
-      store.setTurn(session, { asked: null, shown: [...turn.shown, ...saved.map((r) => r.id)] });
+      store.setTurn(session, { ...before, source: null, shown: [...shown, ...saved.map((r) => r.id)] });
       log({ event, session, saved: saved.map((r) => r.id), replaced: saved.flatMap((r) => r.replaced), refused: results.length - saved.length });
       if (results.length === 0) return null;
       const say = results.map((r) =>

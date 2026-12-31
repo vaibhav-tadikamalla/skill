@@ -19,8 +19,10 @@ export interface Note {
 export type NewNote = Omit<Note, 'id' | 'replaced_by'>;
 
 export interface Turn {
-  /** The user's cleaned words when this turn asked for a note, else null. */
-  asked: string | null;
+  /** The request to write notes was sent in this chat. */
+  requested: boolean;
+  /** The user's cleaned words in this turn, when a note may be saved from it. */
+  source: string | null;
   /** Notes this chat has already seen. */
   shown: number[];
 }
@@ -45,7 +47,7 @@ export class Store {
         refs TEXT NOT NULL, source TEXT NOT NULL, session TEXT NOT NULL, commit_id TEXT, created_at TEXT NOT NULL,
         replaced_by INTEGER);
       CREATE INDEX IF NOT EXISTS notes_live ON notes (project) WHERE replaced_by IS NULL;
-      CREATE TABLE IF NOT EXISTS turns (session TEXT PRIMARY KEY, asked TEXT, shown TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS turns (session TEXT PRIMARY KEY, requested INTEGER NOT NULL, source TEXT, shown TEXT NOT NULL, at INTEGER NOT NULL);
     `);
   }
 
@@ -111,17 +113,18 @@ export class Store {
     });
   }
 
-  turn(session: string): Turn {
-    const row = this.db.prepare('SELECT asked, shown FROM turns WHERE session = ?').get(session) as
-      | { asked: string | null; shown: string }
+  /** Null for the first message of a chat. */
+  turn(session: string): Turn | null {
+    const row = this.db.prepare('SELECT requested, source, shown FROM turns WHERE session = ?').get(session) as
+      | { requested: number; source: string | null; shown: string }
       | undefined;
-    return row ? { asked: row.asked, shown: JSON.parse(row.shown) } : { asked: null, shown: [] };
+    return row ? { requested: row.requested === 1, source: row.source, shown: JSON.parse(row.shown) } : null;
   }
 
   setTurn(session: string, turn: Turn): void {
     this.db
-      .prepare('INSERT OR REPLACE INTO turns (session, asked, shown, at) VALUES (?, ?, ?, ?)')
-      .run(session, turn.asked, JSON.stringify(turn.shown), Date.now());
+      .prepare('INSERT OR REPLACE INTO turns (session, requested, source, shown, at) VALUES (?, ?, ?, ?, ?)')
+      .run(session, turn.requested ? 1 : 0, turn.source, JSON.stringify(turn.shown), Date.now());
     this.db.prepare('DELETE FROM turns WHERE at < ?').run(Date.now() - 30 * DAY);
   }
 }

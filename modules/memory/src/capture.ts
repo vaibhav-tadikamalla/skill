@@ -4,14 +4,19 @@ import type { Store } from './store.ts';
 import { clip, oneLine, similarity } from './text.ts';
 import { clean, looksLikeAttack } from './trust.ts';
 
+/** Sent once per chat, at the first follow-up message or the first sign of a correction. */
 export const REQUEST =
-  "If the user's message states something lasting about this project or how they want work done (a correction, rule, decision or fact that " +
-  'a new chat would get wrong), end your final reply with this line:\n' +
+  'The memory plugin saves lessons for later chats. It only reads the last lines of your final reply. In this chat, whenever a message from the ' +
+  'user corrects how you did something, or states a rule, decision or changed fact about this project, finish that reply with:\n' +
   'Memory: <one plain sentence that makes sense alone: what to do, and why if known> | when: <8 to 12 words that a future request or file ' +
   'name would contain when this matters>\n' +
-  'If it changes a note you were shown, start it with "Memory (replaces #<number>):". Leave the line out for one-off requests and for secrets.';
+  'If it changes a note you were shown, start it with "Memory (replaces #<number>):". Check this last, after all other work: without the line the ' +
+  'user has to repeat the correction in the next chat. No line for one-off wishes and never a secret.';
 
-// Generous on purpose: a miss loses a lesson, a false alarm costs about 130 tokens in one turn.
+/** Sent on later messages that look like a correction. */
+export const REMINDER = 'If this message holds a lasting rule, decision or changed fact, end your final reply with the "Memory: ... | when: ..." line.';
+
+// Generous on purpose: a miss loses a lesson, a false alarm costs a few tokens.
 const SIGNALS: readonly RegExp[] = [
   /^\W*(?:no|nope|wrong|stop|wait|hmm|actually)\b/i,
   /\b(?:not (?:like that|what|how|right|correct)|that'?s (?:wrong|not|incorrect)|incorrect|mistake)\b/i,
@@ -24,18 +29,15 @@ const SIGNALS: readonly RegExp[] = [
   /\b(?:has|have|is|are|was) (?:now |been )?(?:changed|replaced|deprecated|renamed|moved|migrated|switched)\b/i,
 ];
 
-/** The words a person typed: no pasted blocks, no code. */
-function typedWords(prompt: string): string {
-  // Reports from other agents, scheduled jobs and other sessions arrive as prompts too, wrapped in a tag. Nobody typed them.
-  if (/^\s*<(?!pasted_content)[a-z][\w-]*[\s>]/i.test(prompt)) return '';
-  return prompt.replace(/<pasted_content[\s\S]*?(?:<\/pasted_content[^>]*>|$)/gi, ' ').replace(/```[\s\S]*?(?:```|$)/g, ' ');
+/** The words a person typed, cleaned, without pasted blocks and code. Null when nobody typed anything. */
+export function typedWords(prompt: string): string | null {
+  // Reports from other agents, scheduled jobs and other sessions arrive as prompts too, wrapped in a tag.
+  if (/^\s*<(?!pasted_content)[a-z][\w-]*[\s>]/i.test(prompt)) return null;
+  const typed = prompt.replace(/<pasted_content[\s\S]*?(?:<\/pasted_content[^>]*>|$)/gi, ' ').replace(/```[\s\S]*?(?:```|$)/g, ' ');
+  return clip(clean(oneLine(typed)), 400) || null;
 }
 
-/** The cleaned words to keep as the source of a note, or null when this prompt teaches nothing. */
-export function lesson(prompt: string): string | null {
-  const typed = typedWords(prompt);
-  return SIGNALS.some((re) => re.test(typed)) ? clip(clean(oneLine(typed)), 400) : null;
-}
+export const soundsLasting = (typed: string): boolean => SIGNALS.some((re) => re.test(typed));
 
 const LINE = /^[\s>*_`-]*Memory(?:\s*\(replaces\s+((?:#?\d+[\s,and]*)+)\))?\s*:[*_`]*\s*(.+)$/i;
 
