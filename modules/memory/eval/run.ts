@@ -1,8 +1,10 @@
 // Runs tasks in real Claude Code and checks the result with code.
-//   node eval/run.ts --round r1 --arms builtin,module [--reps 1] [--model haiku] [--only money,times] [--exam] [--crowd [--both]] [--dry]
+//   node eval/run.ts --round r1 --arms builtin,module [--reps 1] [--model haiku] [--only money,times] [--exam 2] [--crowd [--both]] [--dry]
+// Rows go to eval/runs/<round>/raw.jsonl (not in git) and are copied to eval/results when nothing is missing. The same command again
+// runs only what is missing. After a usage limit no new task is started.
 // One "run" is one chat, that is one claude process. A round may use at most 40.
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -19,18 +21,25 @@ const ARMS: Record<string, string[]> = {
 const { values: opt } = parseArgs({
   options: {
     round: { type: 'string' }, arms: { type: 'string', default: 'builtin,module' }, reps: { type: 'string', default: '1' },
-    model: { type: 'string', default: 'haiku' }, only: { type: 'string' }, exam: { type: 'boolean', default: false },
+    model: { type: 'string', default: 'haiku' }, only: { type: 'string' }, exam: { type: 'string' },
     crowd: { type: 'boolean', default: false }, both: { type: 'boolean', default: false },
     dry: { type: 'boolean', default: false }, parallel: { type: 'string', default: '8' },
   },
 });
 if (!opt.round) throw new Error('--round is needed');
-const { tasks } = opt.exam ? { tasks: (await import('./exam/index.ts')).exam } : await import('./tasks/index.ts');
+const { tasks } = !opt.exam ? await import('./tasks/index.ts')
+  : { tasks: (opt.exam === '2' ? await import('./exam2/index.ts') : await import('./exam/index.ts')).exam };
 const chosen = (tasks as Task[]).filter((t) => !opt.only || opt.only.split(',').includes(t.id));
 
 interface Job { task: Task; arm: string; rep: number }
 const jobs: Job[] = [];
 for (let rep = 1; rep <= Number(opt.reps); rep++) for (const task of chosen) for (const arm of opt.arms.split(',')) jobs.push({ task, arm, rep });
+const jsonLines = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+const runs = join(HERE, 'runs', opt.round);
+const raw = join(runs, 'raw.jsonl');
+const done = (j: Job) => jsonLines(raw).some((r) => r.task === j.task.id && r.arm === j.arm && r.rep === j.rep && r.model === opt.model && r.errors.length === 0);
+const wanted = [...jobs];
+jobs.splice(0, jobs.length, ...wanted.filter((j) => !done(j)));
 const chats = jobs.reduce((n, j) => n + j.task.chats.length, 0);
 console.log(`${jobs.length} task runs, ${chats} chats (limit 40), model ${opt.model}`);
 if (chats > 40) throw new Error('over the limit of 40 chats per round');
@@ -91,9 +100,7 @@ function chat(messages: string[], cwd: string, config: string, arm: string, tran
   });
 }
 
-const jsonLines = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
-const runs = join(HERE, 'runs', opt.round);
-const results = join(HERE, 'results', `${opt.round}.jsonl`);
+let limited = false;
 mkdirSync(runs, { recursive: true });
 
 async function runJob({ task, arm, rep }: Job): Promise<void> {
@@ -132,14 +139,15 @@ async function runJob({ task, arm, rep }: Job): Promise<void> {
     module: { saved: log.reduce((n, l) => n + (l.saved?.length ?? 0), 0), shownInLast: shown.length, shownTaught: shown.filter((id: number) => id > (opt.crowd ? CROWD : 0)).length, failures: log.filter((l) => l.error).length },
     builtinNotes: builtin, transcript: label,
   };
-  appendFileSync(results, `${JSON.stringify(row)}\n`);
+  if (row.errors.some((e) => /limit/i.test(String(e)))) limited = true;
+  appendFileSync(raw, `${JSON.stringify(row)}\n`);
   writeFileSync(join(runs, `${label}.txt`), Object.keys(task.good).map((f) => `== ${f}\n${existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '(missing)'}`).join('\n'));
   console.log(`${row.pass ? 'pass' : 'FAIL'} ${task.id} ${arm} $${last.cost.toFixed(4)} ${row.why}`);
   rmSync(base, { recursive: true, force: true });
 }
 
 await Promise.all(Array.from({ length: Number(opt.parallel) }, async () => {
-  for (let job = jobs.shift(); job; job = jobs.shift()) {
+  for (let job = jobs.shift(); job && !limited; job = jobs.shift()) {
     try {
       await runJob(job);
     } catch (error) {
@@ -147,3 +155,6 @@ await Promise.all(Array.from({ length: Number(opt.parallel) }, async () => {
     }
   }
 }));
+const missing = wanted.filter((j) => !done(j)).length;
+if (missing === 0) copyFileSync(raw, join(HERE, 'results', `${opt.round}.jsonl`));
+console.log(missing === 0 ? 'round complete' : `${missing} task runs missing, run the same command again${limited ? ' after the usage limit resets' : ''}`);

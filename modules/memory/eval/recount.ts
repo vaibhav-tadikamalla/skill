@@ -5,6 +5,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Project, type Task, writeFiles } from './task.ts';
+import { exam } from './exam/index.ts';
+import { exam as exam2 } from './exam2/index.ts';
 import { tasks } from './tasks/index.ts';
 
 const count: Record<string, { runs: number; mistakes: number; tasks: Record<string, number> }> = {};
@@ -14,7 +16,7 @@ for (const round of process.argv.slice(2)) {
   const rows = readFileSync(join(import.meta.dirname, 'results', `${round}.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   for (const file of readdirSync(folder).filter((f) => f.endsWith('.txt'))) {
     const label = file.slice(0, -4);
-    const task = (tasks as Task[]).find((t) => t.id === label.split('.')[0])!;
+    const task = [...tasks, ...exam, ...exam2].find((t: Task) => t.id === label.split('.')[0])!;
     if (task.kind === 'none') continue;
     const chats = task.chats.map((_, i) => readFileSync(join(folder, `${label}.chat${i + 1}.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l)));
     if (chats.some((c) => c.some((e) => e.type === 'result' && e.is_error))) { cut++; continue; }

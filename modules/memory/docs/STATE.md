@@ -11,7 +11,7 @@ Updated 2026-12-31, after milestone 1.
   - Haiku, 20 older notes (rounds 8 to 16, small changes between them): module 7/42, one sentence 11/24, built-in memory 5/6.
   - Haiku, new project: module 0/12, one sentence 6/12 (rounds 6 and 7). Built-in memory 12/12 (rounds 1 and 4).
 - **Extra cost without need for memory (Haiku, round 12):** +1.6%, range -2.4% to +5.8%.
-- **Exam:** used once. A new exam needs new locked tasks, written before the next change.
+- **Exam 1:** used once, see above. **Exam 2:** written before the next change, not opened.
 - **Next:** word search is the weak point. Four of the module's 7 mistakes in Haiku rounds with 20 notes were notes saved and never shown, and the exam miss is the same.
   Round 21: show all notes as a short list up to a fixed budget (try about 20 notes), and search only above that. Measure the extra cost again (`--crowd --both`),
   because this gives up part of "load almost nothing". Also test 60 or more notes.
