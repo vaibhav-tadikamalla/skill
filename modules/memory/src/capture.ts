@@ -10,7 +10,8 @@ export const REQUEST =
   'user corrects how you did something, or states a rule, decision or changed fact about this project, finish that reply with:\n' +
   'Memory: <the rule in one plain sentence that makes sense alone, and why if known> | when: <scope>\n' +
   'State the rule as widely as the user meant it, not only for the function you just worked on. For <scope> write "any change" if the rule covers how ' +
-  'all code or all work is done here. Otherwise write 8 to 12 words that other requests on this subject would contain, also requests for new things.\n' +
+  'all code or all work is done here. Otherwise write 10 to 15 single words for features, fields and actions where the rule matters, also when the request ' +
+  'does not name the subject. For a rule about passwords: password, login, signup, account, user, reset, credentials, admin, hash, invite.\n' +
   'If it changes a note you were shown, start it with "Memory (replaces #<number>):". Check this last, after all other work: without the line the ' +
   'user has to repeat the correction in the next chat. No line for one-off wishes and never a secret.';
 
