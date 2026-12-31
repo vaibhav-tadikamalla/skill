@@ -1,6 +1,6 @@
 {
   "name": "memory",
   "version": "0.1.0",
-  "description": "Remembers corrections, decisions and project facts between chats. Adds nothing to a chat until a note matters.",
+  "description": "Remembers corrections, decisions and project facts between chats. Adds nothing to projects without notes, and at most about 800 tokens per chat otherwise.",
   "license": "MIT"
 }

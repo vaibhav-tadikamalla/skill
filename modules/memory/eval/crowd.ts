@@ -28,6 +28,7 @@ const NOTES: [name: string, text: string, when: string][] = [
   ['test-data', 'Test customers use the domain example.com, real names never go into tests.', 'test data, fixtures, sample customers'],
 ];
 export const CROWD = NOTES.length;
+export const crowdTexts = NOTES.map(([, text]) => text);
 
 export function crowdModule(config: string, dir: string): void {
   const store = new Store(join(config, 'memory-notes'));

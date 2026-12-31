@@ -586,6 +586,11 @@ async function main() {
       log({ event, session, shown: notes.map((note) => note.id), leftOut: picked.leftOut, asked: asks || requested && lasting, chars: text.length });
       return text ? { hookSpecificOutput: { hookEventName: event, additionalContext: text } } : null;
     }
+    if (event === "SessionStart" && input.source === "compact" && before) {
+      store.setTurn(session, { ...before, requested: false, shown: [] });
+      log({ event, session, reset: true });
+      return null;
+    }
     if (event === "Stop" && before && before.source !== null) {
       const source = before.source;
       const results = memoryLines(input.last_assistant_message ?? "").map((written) => save(store, project, session, source, written));

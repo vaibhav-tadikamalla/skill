@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
+import { openHippo } from './arms/hippo.ts';
 import { CROWD, crowdBuiltin, crowdModule } from './crowd.ts';
 import { Project, type Task, writeFiles } from './task.ts';
 
@@ -17,6 +18,7 @@ const ARMS: Record<string, string[]> = {
   builtin: [],
   module: ['--plugin-dir', join(HERE, '..')],
   oneline: ['--plugin-dir', join(HERE, 'arms/oneline')],
+  hippo: [], // see arms/hippo.ts
 };
 const { values: opt } = parseArgs({
   options: {
@@ -60,11 +62,11 @@ function environment(config: string): NodeJS.ProcessEnv {
 
 interface Chat { cost: number; turns: number; ms: number; input: number; cacheWrite: number; cacheRead: number; output: number; denied: number; error: string | null }
 
-function chat(messages: string[], cwd: string, config: string, arm: string, transcript: string): Promise<Chat> {
+function chat(messages: string[], cwd: string, config: string, arm: string, transcript: string, own?: { env: NodeJS.ProcessEnv; args: string[]; tools: string }): Promise<Chat> {
   return new Promise((done, fail) => {
     const args = ['-p', '--model', opt.model!, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-hook-events',
-      '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash,Read,Edit,Write,Glob,Grep', ...ARMS[arm]];
-    const child = spawn('claude', args, { cwd, env: environment(config), stdio: ['pipe', 'pipe', 'pipe'] });
+      '--permission-mode', 'acceptEdits', '--allowedTools', `Bash,Read,Edit,Write,Glob,Grep${own?.tools ?? ''}`, ...(own?.args ?? ARMS[arm])];
+    const child = spawn('claude', args, { cwd, env: own?.env ?? environment(config), stdio: ['pipe', 'pipe', 'pipe'] });
     const queue = [...messages];
     const send = () => {
       const content = queue.shift();
@@ -112,14 +114,26 @@ async function runJob({ task, arm, rep }: Job): Promise<void> {
   const label = `${task.id}.${arm}.${opt.model}.${rep}.${base.slice(-6)}`;
   if (opt.crowd && arm === 'module') crowdModule(config, dir);
   // --both: the module comes on top of a built-in memory that is already full, the dearest case.
-  if (opt.crowd && (arm !== 'module' || opt.both)) crowdBuiltin(config, dir);
+  if (opt.crowd && ((arm !== 'module' && arm !== 'hippo') || opt.both)) crowdBuiltin(config, dir);
+  if (arm === 'hippo') {
+    writeFiles(dir, { '.git/HEAD': 'ref: refs/heads/main\n', '.git/config': '[core]\n\trepositoryformatversion = 0\n' });
+    mkdirSync(join(dir, '.git/objects'), { recursive: true });
+    mkdirSync(join(dir, '.git/refs'), { recursive: true });
+  }
+  const hippo = arm === 'hippo' ? await openHippo(base, dir, config, environment(config), opt.crowd!) : undefined;
   const perChat: Chat[] = [];
   for (const [i, messages] of task.chats.entries()) {
-    for (const name of readdirSync(dir)) rmSync(join(dir, name), { recursive: true });
+    // hippo keeps its store inside the project.
+    for (const name of readdirSync(dir)) if (!(hippo && name === '.hippo')) rmSync(join(dir, name), { recursive: true });
     writeFiles(dir, { '.git/HEAD': 'ref: refs/heads/main\n', '.git/config': '[core]\n\trepositoryformatversion = 0\n', ...task.files });
     mkdirSync(join(dir, '.git/objects'), { recursive: true });
     mkdirSync(join(dir, '.git/refs'), { recursive: true });
-    perChat.push(await chat(messages, dir, config, arm, join(runs, `${label}.chat${i + 1}.jsonl`)));
+    perChat.push(await chat(messages, dir, config, arm, join(runs, `${label}.chat${i + 1}.jsonl`), hippo));
+    await hippo?.settle();
+  }
+  if (hippo) {
+    writeFileSync(join(runs, `${label}.memories`), hippo.memories());
+    hippo.close();
   }
   let why = '';
   try {
@@ -131,7 +145,7 @@ async function runJob({ task, arm, rep }: Job): Promise<void> {
   const log = jsonLines(join(config, 'memory-notes/log.jsonl'));
   const shown = log.filter((l) => l.event === 'UserPromptSubmit').at(-1)?.shown ?? [];
   const projects = join(config, 'projects');
-  const builtin = existsSync(projects) ? readdirSync(projects, { recursive: true }).filter((f) => /memory\/(?!MEMORY).*\.md$/.test(String(f))).length - (opt.crowd && (arm !== 'module' || opt.both) ? CROWD : 0) : 0;
+  const builtin = existsSync(projects) ? readdirSync(projects, { recursive: true }).filter((f) => /memory\/(?!MEMORY).*\.md$/.test(String(f))).length - (opt.crowd && ((arm !== 'module' && arm !== 'hippo') || opt.both) ? CROWD : 0) : 0;
   const row = {
     round: opt.round, at: new Date().toISOString(), task: task.id, kind: task.kind, crowd: opt.crowd, both: opt.both, arm, model: opt.model, rep, pass: why === '', why,
     // What the last chat cost is what a day without teaching costs; "all" includes the chats that taught.

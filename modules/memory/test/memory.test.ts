@@ -114,6 +114,16 @@ test('a note is shown once per chat', () => {
   assert.doesNotMatch(ask('discount per invoice, second step', 's2'), /#1/);
 });
 
+test('after a long chat was compacted, the list and the request come back once', () => {
+  teach(MONEY);
+  ask('Rename the login button', 's2');
+  assert.match(ask('and the logout button', 's2'), /Memory: </);
+  assert.equal(ask('and the help button', 's2'), '');
+  assert.equal(hook({ hook_event_name: 'SessionStart', source: 'compact', session_id: 's2' }), null);
+  assert.match(ask('and the back button', 's2'), /#1 «Store money[\s\S]*Memory: </);
+  assert.equal(ask('and the next button', 's2'), '');
+});
+
 test('replacing keeps history and never shows the old fact', () => {
   teach('Memory: Deploy with the Jenkins job release-web. | when: deploy, release, ship, production, jenkins');
   ask('We moved: deploy goes through GitHub Actions now', 's2');

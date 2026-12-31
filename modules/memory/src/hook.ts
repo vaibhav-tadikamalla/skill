@@ -10,6 +10,7 @@ import { Store } from './store.ts';
 
 interface HookInput {
   hook_event_name?: string;
+  source?: string;
   session_id?: string;
   cwd?: string;
   prompt?: string;
@@ -60,6 +61,12 @@ async function main(): Promise<unknown> {
       const text = [notes.length > 0 ? render(picked, project) : '', asks ? REQUEST : requested && lasting ? REMINDER : ''].filter(Boolean).join('\n\n');
       log({ event, session, shown: notes.map((note) => note.id), leftOut: picked.leftOut, asked: asks || (requested && lasting), chars: text.length });
       return text ? { hookSpecificOutput: { hookEventName: event, additionalContext: text } } : null;
+    }
+    if (event === 'SessionStart' && input.source === 'compact' && before) {
+      // The summary of a long chat may drop the list and our request, so the next message brings both again.
+      store.setTurn(session, { ...before, requested: false, shown: [] });
+      log({ event, session, reset: true });
+      return null;
     }
     if (event === 'Stop' && before && before.source !== null) {
       const source = before.source;
