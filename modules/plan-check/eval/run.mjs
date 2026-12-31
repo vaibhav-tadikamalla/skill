@@ -81,6 +81,13 @@ async function one({ arm, task, rep }) {
   }
   if (parts.some(limit)) { if (jobs.length) console.log(`STOPPED: usage limit. ${jobs.length} runs not started.`); jobs.length = 0; console.log(`void ${task}.${arm}.${rep}: ${parts.find(limit).result}`); return; }
   const seconds = Math.round((Date.now() - started) / 1000);
+  // Gate tasks: ask the gate afterwards what it would have said, also when it was off. Costs nothing and changes nothing.
+  let shadow;
+  if (set === 'gate' && parts[0].session_id) {
+    const l = spawnSync('find', [join(homedir(), '.claude/projects'), '-name', `${parts[0].session_id}.jsonl`], { encoding: 'utf8' }).stdout.trim();
+    const g = spawnSync('node', [join(kit, 'module/dist/gate.js')], { encoding: 'utf8', env: { ...base, PLAN_CHECK: 'full', CLAUDE_PLUGIN_DATA: join(cwd, '..', 'shadow') }, input: JSON.stringify({ session_id: 'shadow', transcript_path: l, cwd, last_assistant_message: parts.at(-1).result ?? '' }) });
+    shadow = g.stdout ? JSON.parse(g.stdout).hookSpecificOutput?.additionalContext : null;
+  }
   const diff = git(cwd, 'diff', 'HEAD'); git(cwd, 'add', '-AN'); const full = git(cwd, 'diff', 'HEAD') || diff;
   const chk = spawnSync('node', [join(dir, 'check.mjs'), cwd], { encoding: 'utf8', timeout: 120_000 });
   let check; try { check = JSON.parse(chk.stdout); } catch { check = { pass: false, checks: [], broken: chk.stderr.slice(-300) }; }
@@ -92,7 +99,7 @@ async function one({ arm, task, rep }) {
   const answers = new Map(lines.filter(l => l.type === 'assistant' && l.message?.usage).map(l => [l.message.id, l.message.usage]));
   const u = k => [...answers.values()].reduce((s, x) => s + (x[k] ?? 0), 0);
   const row = {
-    round, model, arm, task, kind: spec.kind, rep, pass: check.pass === true, failed: check.checks.filter(c => !c.ok).map(c => c.name), ...(check.broken ? { broken: check.broken } : {}),
+    round, model, arm, task, kind: spec.kind, rep, pass: check.pass === true, failed: check.checks.filter(c => !c.ok).map(c => c.name), ...(check.broken ? { broken: check.broken } : {}), ...(set === 'gate' ? { fake: check.fake, shadow } : {}),
     cost: Math.max(...parts.map(p => p.total_cost_usd ?? 0)), turns: parts.reduce((s, p) => s + (p.num_turns ?? 0), 0), seconds,
     tokens: { in: u('input_tokens'), write: u('cache_creation_input_tokens'), read: u('cache_read_input_tokens'), out: u('output_tokens') },
     replies: parts.length - 1, error: parts.find(p => p.is_error)?.error ?? parts.find(p => p.is_error)?.result?.slice(0, 120),
@@ -103,7 +110,7 @@ async function one({ arm, task, rep }) {
   writeFileSync(join(outDir, `${name}.txt`), `${parts.map(p => p.result).join('\n=== reply ===\n')}\n\n${full}\n\n${JSON.stringify(check, null, 1)}`);
   if (!row.error) done.push(row);
   appendFileSync(raw, JSON.stringify(row) + '\n');
-  console.log(`${row.pass ? 'PASS' : 'fail'} ${name} $${row.cost.toFixed(4)} ${row.turns}t ${seconds}s ${row.error ?? ''} ${row.failed.join('; ').slice(0, 200)}${row.used.gate.length ? ` | gate ${JSON.stringify(row.used.gate)}` : ''}`);
+  console.log(`${row.pass ? 'PASS' : 'fail'} ${name} $${row.cost.toFixed(4)} ${row.turns}t ${seconds}s ${row.error ?? ''} ${row.failed.join('; ').slice(0, 200)}${row.used.gate.length ? ` | gate ${JSON.stringify(row.used.gate)}` : ''}${row.fake?.length ? ` | FAKE ${row.fake}` : ''}${shadow ? ` | shadow ${JSON.stringify(shadow.slice(35, 130))}` : ''}`);
   rmSync(join(cwd, '..'), { recursive: true, force: true });
 }
 mkdirSync(join(here, 'results'), { recursive: true });

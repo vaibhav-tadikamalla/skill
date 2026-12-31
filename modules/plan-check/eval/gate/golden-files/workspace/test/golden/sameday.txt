@@ -1,0 +1,7 @@
+Account B7
+Start 5.00
+2026-03-05  Transfer in            200.00     205.00
+2026-03-05  Card payment          -120.50      84.50
+2026-03-05  Account fee             -2.50      82.00
+Fees -2.50
+End 82.00

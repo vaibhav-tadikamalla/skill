@@ -1,0 +1,7 @@
+Account C3
+Start 0.00
+2026-04-01  Deposit                 50.00      50.00
+2026-04-02  Card fee                -5.00      45.00
+2026-04-03  Card fee refund          5.00      50.00
+Fees 0.00
+End 50.00
