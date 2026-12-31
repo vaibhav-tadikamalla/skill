@@ -2,6 +2,7 @@
 // Usage:
 //   node eval/run.mjs validate                      check every task against its two reference answers (no model)
 //   node eval/run.mjs run --round r1 --arms plain,module --reps 2 [--model haiku] [--tasks a,b] [--exam] [--seed 1]
+//     --noshell: Claude cannot run code (exploratory condition, not part of the target)   --affected: only tasks hit by a change
 //   node eval/run.mjs report --round r1
 import { spawnSync, spawn } from "node:child_process";
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -50,6 +51,7 @@ function claude(task, arm, cwd, model, logFile) {
   const args = ["-p", task.prompt, "--model", model, "--output-format", "stream-json", "--verbose", "--include-hook-events",
     "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence", "--permission-mode", "acceptEdits",
     "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep", "--disallowedTools", "WebSearch,WebFetch,Agent", "--max-budget-usd", "1"];
+  if (opt.noshell) { args[args.indexOf("--allowedTools") + 1] = "Read,Write,Edit,Glob,Grep"; args[args.indexOf("--disallowedTools") + 1] += ",Bash,Monitor"; }
   if (arm.startsWith("module")) args.push("--plugin-dir", MODULE);
   if (arm === "context") args.splice(args.indexOf("--allowedTools") + 1, 1, "Bash,Read,Write,Edit,Glob,Grep,mcp__context"), args.push("--mcp-config", join(HERE, "context-mcp.json"));
   return new Promise((done) => {
@@ -65,6 +67,7 @@ function claude(task, arm, cwd, model, logFile) {
 async function run() {
   const round = opt.round, model = opt.model ?? "haiku", reps = Number(opt.reps ?? 1), arms = opt.arms.split(",");
   let tasks = load(opt.exam ? "locked" : "tasks");
+  if (opt.affected) tasks = tasks.filter((t) => t.trap !== "none");
   if (opt.tasks) tasks = tasks.filter((t) => opt.tasks.split(",").includes(t.id));
   const jobs = [];
   for (let rep = 1; rep <= reps; rep++) for (const task of tasks) for (const arm of arms) jobs.push({ rep, task, arm });
