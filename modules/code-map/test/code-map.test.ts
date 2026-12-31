@@ -146,6 +146,28 @@ test('shows the code of a definition and around its callers exactly as on disk',
   } finally { p.done() }
 })
 
+test('puts code under its own file name when two definitions share a name', async () => {
+  const p = project({ 'src/a.ts': 'export function load() {\n  return "first"\n}\n', 'src/b.ts': 'export function load() {\n  return "second"\n}\n' })
+  try {
+    await p.store.refresh()
+    const a = answer(p.store, 'change `load`')
+    assert.match(a, /at src\/a\.ts:1-3[^\n]*\n1\t[^\n]*\n2\t  return "first"/)
+    assert.match(a, /at src\/b\.ts:1-3[^\n]*\n1\t[^\n]*\n2\t  return "second"/)
+  } finally { p.done() }
+})
+
+test('stays inside the budget when a request names many large functions', async () => {
+  const names = ['loadOne', 'loadTwo', 'loadThree', 'loadFour']
+  const body = '  console.log("some rather long line of code to fill the space")\n'.repeat(48)
+  const p = project(Object.fromEntries(['a', 'b'].flatMap(d => names.map(n => [`src/${d}/${n}.ts`, `export function ${n}() {\n${body}}\n`]))))
+  try {
+    await p.store.refresh()
+    const a = answer(p.store, `merge ${names.join(', ')}`)
+    assert.ok(a.length < 9500, String(a.length))
+    for (const n of names) assert.ok(a.includes(`src/a/${n}.ts`) && a.includes(`src/b/${n}.ts`), n)
+  } finally { p.done() }
+})
+
 test('never answers from a stale index', async () => {
   const p = project({ 'a.ts': 'export function one() {}\n' })
   try {
@@ -209,6 +231,9 @@ test('the hook adds context, and stays quiet when small, off or broken', () => {
     const out = JSON.parse(on.stdout).hookSpecificOutput
     assert.equal(out.hookEventName, 'UserPromptSubmit')
     assert.match(out.additionalContext, /parseThing at a\.ts:1/)
+    const start = (env: Record<string, string>) => hook('start', JSON.stringify({ cwd: p.root, source: 'clear' }), { CODE_MAP_DATA: data, ...env }).stdout
+    assert.match(JSON.parse(start({ CODE_MAP_MIN_FILES: '1' })).hookSpecificOutput.additionalContext, /every step sends/)
+    assert.equal(start({}), '', 'nothing in a small project')
     const quiet: [string, Record<string, string>][] = [
       [input, { CODE_MAP_DATA: data }], [input, { CODE_MAP_DATA: data, CODE_MAP: 'off' }],
       ['not json', { CODE_MAP_DATA: data }], ['', { CODE_MAP_DATA: data }],

@@ -3,7 +3,7 @@
 //   node eval/run.mjs verify [dev|exam] [task]     every check must fail untouched and pass on the reference solution
 //   node eval/run.mjs prove                      right and wrong solutions against the corrected callers-django check
 //   node eval/run.mjs regrade r1 r2 ...         rebuild finished answers from the logs and grade them with both checks
-//   node eval/run.mjs run <round> [options]      --set dev --arms plain,codemap,codegraph:1 --reps 2 --model haiku --tasks a,b --skip task.arm.rep
+//   node eval/run.mjs run <round> [options]      --set dev --arms plain,codemap,codegraph:1 --reps 2 --model haiku --tasks a,b --skip task.arm.rep --max 10
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -143,6 +143,7 @@ async function run(round, o) {
     for (let rep = 1; rep <= Number(reps); rep++) if (!skip.includes(`${t.name}.${arm}.${rep}`) && !have.has(`${t.name}.${arm}.${rep}`)) jobs.push({ t, arm, rep })
   }
   for (let i = jobs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [jobs[i], jobs[j]] = [jobs[j], jobs[i]] }
+  if (o.max) jobs.splice(Number(o.max))
   mkdirSync(logs, { recursive: true }); mkdirSync(join(here, 'results'), { recursive: true })
   console.log(`${jobs.length} measured runs`)
   let limit = ''

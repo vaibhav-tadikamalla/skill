@@ -136,12 +136,17 @@ export function answer(store: Store, prompt: string): string {
   let left = BUDGET_CHARS
   shown.forEach(({ defs }, i) => {
     const block: string[] = []
-    for (const d of defs.slice(0, 4)) block.push(`- ${d.kind} ${clean(full(d))} at ${span(d)}: ${cut(d.sig, 140)}`)
+    // Every name and every definition gets an equal share of what is left.
+    const share = left / (shown.length - i)
+    defs.slice(0, 4).forEach((d, k) => {
+      // Code comes straight after its own heading, so it can not be taken for another file's.
+      block.push(`- ${d.kind} ${clean(full(d))} at ${span(d)}: ${cut(d.sig, 140)}`)
+      if (defs.length > 2) return
+      const room = () => (share - block.join('\n').length) / (defs.length - k)
+      if (d.end > d.line) block.push(...source(linker!, d.path, d.line, d.end, Math.min(BODY_CHARS, room() / 2)))
+      block.push(...useLines(linker!, store, d, room()))
+    })
     if (defs.length > 4) block.push(`  +${defs.length - 4} more definitions with this name`)
-    if (defs.length <= 2) for (const d of defs) {
-      if (d.end > d.line) block.push(...source(linker!, d.path, d.line, d.end))
-      block.push(...useLines(linker!, store, d, (left - block.join('\n').length) / (shown.length - i) / defs.length))
-    }
     lines.push(...block)
     left -= block.join('\n').length
   })

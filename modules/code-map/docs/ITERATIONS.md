@@ -8,7 +8,8 @@ fails a correct solution that also adds a test for the old call style. The locke
 | 1 | First version: prompt hook, definitions index, live grep for uses. 40 runs, Haiku: plain 2, codemap 2, codegraph 1 per task | Starting point | see below | baseline | Claude searches again when the list may be incomplete |
 | 2 | Fuller answers: every use line is shown and the answer says the list is complete. Also tested approach A, a fixed text with no map. Haiku: plain 2, codemap 2, hint 1 per task | In round 1 Claude searched again after the map had answered | see below | map not proven; round 3 tests it against the hint | Steps cost more than searching. Knowing every caller does not help if each is edited alone |
 | 3 | Hint and map together, against each alone. Haiku: hint 2, both 2, plain 1 per task | Round 2 suggested the hint alone is enough | see below | map kept, no proven gain over plain | A one-run result can vanish: the hint went from -23% to +4% |
-| 4 | Approach D: the map returns the code itself, not only places | Reading steps remained; 49 of 49 edits to files not opened before worked, so the code need not be read first | running | | |
+| 4 | Approach D: the map returns the code itself, not only places | Reading steps remained; 49 of 49 edits to files not opened before worked, so the code need not be read first | see below | promising, confirm in round 5 | Give the code, not directions to it |
+| 5 | None. Frozen module, fresh runs | One good round proves nothing (see the hint in rounds 2 and 3) | running | | |
 
 ## Round 1 detail
 - Medium and large: codemap 12/14 passed, plain 11/14. Cost per finished task -17%.
@@ -63,3 +64,44 @@ Medium and large projects, same-task cost, 90% range, compared inside this round
 both 2 (hint and the new map), plain 2, codemap 1 (the new map alone) per task = 40 Haiku runs.
 - Gain only if both ranges of `both` against `plain`, inside this round, are below zero.
 - If `codemap` alone does as well as `both`, the hint is removed.
+
+## Round 4 detail
+Corrected check, 90% ranges, hint and new map (`both`) against plain Claude in the same round:
+
+| Projects | Passed, plain | Passed, both | Cost per finished task | Same-task cost |
+|---|---|---|---|---|
+| small (26 files) | 2/2 | 2/2 | +7% (-10% to +26%) | +7% (-23% to +48%) |
+| medium (430 files) | 6/6 | 6/6 | +0% (-16% to +18%) | +0% (-18% to +23%) |
+| large (2,649 and 3,054 files) | 8/8 | 8/8 | -23% (-32% to -14%) | -23% (-35% to -8%) |
+| medium and large | 14/14 | 14/14 | -16% (-24% to -8%) | -16% (-27% to -4%) |
+
+- The gain is all on large projects. Nothing shows on the medium one.
+- The new map without the hint: -4% (-18% to +14%) on medium and large. No clear difference, so the hint stays.
+- `both` is slower on the clock (62 s against 35 s on average), because of long test runs that Claude chose to start.
+
+## The hint: why no single good round should be trusted
+The same text, unchanged, against plain Claude on medium and large projects: **23% cheaper in round 2, 4% dearer in
+round 3.** Round 2 even had a range that left out zero (-38% to -4%), with one run per task.
+
+## Round 5: rule, written and committed before the first run
+**Frozen module.** After round 4 three things changed, none of them tuning: code now stands directly under its own file
+name when two definitions share a name; the size limit also holds when a request names several large things; the hint,
+same text, now ships in the module's SessionStart hook instead of the test setup. On all 7 medium and large
+development tasks the map's answer is identical, character for character, to the one measured in round 4.
+
+**Runs.** 40 on Haiku, 20 plain and 20 with the module (`codemap`, which now includes the hint). Three repeats for
+callers-django, callers-hono, explain-outline and rename-django, two for the other four tasks. Only these runs are judged.
+
+**Pass**, all of these, on medium and large projects together:
+1. same-task cost is at least 10% lower than plain;
+2. both 90% ranges (cost per finished task, and same-task cost) are entirely below zero;
+3. the module passes at least as many runs as plain (corrected check);
+4. on the small project the module is within 5% of plain, or its range includes zero.
+
+**Then:** pass means the 4 locked tasks are run once on Sonnet. No pass means stop, with no third approach.
+
+**Verdict**
+- KEEP: passes, saves at least 20% (the target fixed before round 1), and the locked tasks show no drop in tasks passed.
+- OPTIONAL: passes with 10% to 20%; or does not pass, but large projects alone (the one group named here in advance)
+  have both ranges below zero and at least 10% saved.
+- DROP: anything else.

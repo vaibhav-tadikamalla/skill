@@ -4796,12 +4796,15 @@ function answer(store, prompt) {
   let left = BUDGET_CHARS;
   shown.forEach(({ defs }, i2) => {
     const block = [];
-    for (const d of defs.slice(0, 4)) block.push(`- ${d.kind} ${clean(full(d))} at ${span(d)}: ${cut(d.sig, 140)}`);
+    const share = left / (shown.length - i2);
+    defs.slice(0, 4).forEach((d, k) => {
+      block.push(`- ${d.kind} ${clean(full(d))} at ${span(d)}: ${cut(d.sig, 140)}`);
+      if (defs.length > 2) return;
+      const room = () => (share - block.join("\n").length) / (defs.length - k);
+      if (d.end > d.line) block.push(...source(linker, d.path, d.line, d.end, Math.min(BODY_CHARS, room() / 2)));
+      block.push(...useLines(linker, store, d, room()));
+    });
     if (defs.length > 4) block.push(`  +${defs.length - 4} more definitions with this name`);
-    if (defs.length <= 2) for (const d of defs) {
-      if (d.end > d.line) block.push(...source(linker, d.path, d.line, d.end));
-      block.push(...useLines(linker, store, d, (left - block.join("\n").length) / (shown.length - i2) / defs.length));
-    }
     lines.push(...block);
     left -= block.join("\n").length;
   });
@@ -4870,6 +4873,10 @@ function likely(store, prompt, linker, limit = 10) {
 // src/cli.ts
 var MIN_FILES = Number(process.env.CODE_MAP_MIN_FILES || 60);
 var INLINE_FILES = 300;
+var HINT = `Notes on cost in this environment: every step sends the whole conversation again, so a few larger steps cost less than many small ones.
+- One search pattern can look for several names at once, and several files or line ranges can be read in the same step.
+- When the same mechanical edit is needed in many files, one script (sed, perl or python) followed by one look at \`git diff\` replaces reading and editing each file.
+- Search results and files already shown above are still valid and do not need a second look.`;
 var log = (event, data = {}) => {
   try {
     mkdirSync2(dataDir(), { recursive: true, mode: 448 });
@@ -4899,7 +4906,10 @@ async function main() {
   const input = await stdin();
   const root = projectRoot(input.cwd ?? process.cwd());
   if (!root || sourceFiles(root).length < MIN_FILES) return log("off", { cmd, root });
-  if (cmd === "start") return background(root);
+  if (cmd === "start") {
+    if (input.source !== "compact" && input.source !== "clear") background(root);
+    return process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: HINT } }));
+  }
   if (cmd !== "prompt") return;
   const prompt = String(input.prompt ?? "").slice(0, 8e3);
   if (/^\s*[/<]/.test(prompt)) return;

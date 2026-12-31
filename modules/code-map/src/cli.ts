@@ -11,6 +11,12 @@ const MIN_FILES = Number(process.env.CODE_MAP_MIN_FILES || 60)
 // More changed files than this are indexed in the background instead of making the user wait.
 const INLINE_FILES = 300
 
+// Said once per session, not in small projects. The map saves little without it: see docs/ITERATIONS.md, round 3.
+const HINT = `Notes on cost in this environment: every step sends the whole conversation again, so a few larger steps cost less than many small ones.
+- One search pattern can look for several names at once, and several files or line ranges can be read in the same step.
+- When the same mechanical edit is needed in many files, one script (sed, perl or python) followed by one look at \`git diff\` replaces reading and editing each file.
+- Search results and files already shown above are still valid and do not need a second look.`
+
 const log = (event: string, data: Record<string, unknown> = {}) => {
   try {
     mkdirSync(dataDir(), { recursive: true, mode: 0o700 })
@@ -43,7 +49,10 @@ async function main() {
   const input = await stdin()
   const root = projectRoot(input.cwd ?? process.cwd())
   if (!root || sourceFiles(root).length < MIN_FILES) return log('off', { cmd, root })
-  if (cmd === 'start') return background(root)
+  if (cmd === 'start') {
+    if (input.source !== 'compact' && input.source !== 'clear') background(root)
+    return process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: HINT } }))
+  }
   if (cmd !== 'prompt') return
   const prompt = String(input.prompt ?? '').slice(0, 8000)
   if (/^\s*[/<]/.test(prompt)) return
