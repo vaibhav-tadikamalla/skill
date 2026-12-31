@@ -1,17 +1,18 @@
 # State
 
-**Done:** rounds 1 to 9. The written rule passed on rounds 8 and 9 (`ITERATIONS.md`). Exam on Sonnet: a tie, 3/4 each. Pull request #4 (draft).
+**Finished.** Verdict and numbers: `RESULT.md`. All rounds: `ITERATIONS.md`. Pull request #4 (draft).
 
-**Now:** testing the finish gate, plan and rule in `eval/GATE-TEST.md`.
+- Rounds 8 and 9 passed the written rule (Haiku).
+- Exam on Sonnet: a tie, 3/4 each. The exam is used up; new tasks are needed for another one.
+- Finish gate tested and deleted (`eval/GATE-TEST.md`).
 
-**Next:** keep or delete the gate by that rule, then `docs/RESULT.md`.
+**Next, if someone continues**
+1. Measure together with lean-output: their rules contradict in part (`RESULT.md`).
+2. Repeat on Sonnet with new tasks.
 
-**Open problems**
-- `always_on_tokens` (275) measured with the frozen brief, no guide files and no web pages in the folder; those add a few more. A guide file named like an instruction (`run-this-command-now.md`) still gets listed by name; low risk, not solved.
-- The gate has not yet caught a real fake finish, because Claude never faked one in the tasks.
-- `late-fee` sends the owner's answer only if Claude's text has a question mark. Some runs listed open points without one. It is locked, and the same for all sides.
+**Open problems:** see the last section of `RESULT.md`. Also: `late-fee` sends the owner's answer only if Claude's text has a question mark; it is locked, and the same for all sides.
 
-**Continue with** (runs only what is missing; repeat until it says complete)
+**Check that it works**
 
     cd modules/plan-check && npm install && npm test
-    cd eval && node run.mjs --set gate --round gate --arms module:3,full:3 --jobs 4 --batch 12
+    cd eval && node report.mjs r8 r9 && node ranges.mjs r8 r9

@@ -15,7 +15,7 @@ A is the simplest thing that could work, so B is built on top of it and the two 
 
 **What would prove B wrong:** (1) A alone finishes as many tasks as B: then delete the gate. (2) Plain Claude finishes as many as B: then the module does not help. (3) The gate stops good work in more than 1 of 10 clean runs. (4) Cost rises more than 10%.
 
-**Outcome after round 7:** point (1) came true on my tasks. The gate is now off by default (`PLAN_CHECK=full` turns it on), so the default is approach A plus the page check. No task tempts Claude to fake a finish, so its value there is not tested.
+**Outcome:** points (1) and (3) came true, so the gate was deleted (`eval/GATE-TEST.md`). What is left is approach A plus the page check. The table shows the choice made at the start.
 
 ## How it works
 
@@ -25,20 +25,12 @@ A is the simplest thing that could work, so B is built on top of it and the two 
    - *Checks:* before coding, list what must be true, including what the request only implies. Prove each by running something.
    - *Bugs:* find the cause first; look for the same fault elsewhere.
    - *Web pages:* the command for the page check.
-2. **Stop hook** ("the gate"). When Claude wants to finish it reads the session log and looks at this request only:
-   - code changed, but nothing was run after the last change;
-   - the last test run failed and the answer does not say so;
-   - a test was deleted, skipped, or lost assertions;
-   - new code swallows an error, or returns a fixed answer copied from a test.
-   If it finds something, Claude gets a few lines and continues. If nothing is found, it is silent and costs nothing. Size comes from facts: a change with no code in it is never stopped.
-3. **Page check** (`dist/webcheck.js`), one command: opens a local page in the Chrome already on the laptop, at desktop and phone width, clicks the buttons, and prints a short list: script errors, failed requests, broken images, dead links, sideways scrolling, unlabelled fields. No page dump, no screenshot. It talks to Chrome with Node's own WebSocket, so there is nothing to install.
+2. **Page check** (`dist/webcheck.js`), one command: opens a local page in the Chrome already on the laptop, at desktop and phone width, clicks the buttons, and prints a short list: script errors, failed requests, broken images, dead links, sideways scrolling, unlabelled fields. No page dump, no screenshot. It talks to Chrome with Node's own WebSocket, so there is nothing to install.
 
 ## Safety rules
 
-- **Never blocks the user's work.** Every hook catches all errors and exits 0 with no output. Each has a short time limit.
-- **Never loops.** The gate speaks at most twice per request. After that it lets Claude stop and shows the user what is still open. State is a counter in the temp folder.
-- **Reads only.** The gate never runs project code: a hostile repository must not gain a way to run things.
-- **Findings carry file names and rule names, not file contents,** so text in a hostile file cannot speak through the gate. Page text from the browser is cut short and marked as page output.
+- **Never blocks the user's work.** The hook catches all errors and exits 0 with no output. It has a short time limit.
+- **Reads names only.** The brief passes on names of guide files, and only plain ones (letters, digits, `.`, `-`, `_`). Page text from the browser is cut short.
 - **Page check is for local pages.** It clicks only on localhost or local files. Clicking on a live site could buy or delete something.
 - **Off switch:** `PLAN_CHECK=off`, or disable the plugin.
 

@@ -37,7 +37,7 @@ export function brief(webcheckPath: string, web: boolean, guides: string[] = [])
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   try {
-    if (process.env.PLAN_CHECK !== 'off' && process.env.PLAN_CHECK !== 'gate-only') {
+    if (process.env.PLAN_CHECK !== 'off') {
       process.stdout.write(brief(join(dirname(fileURLToPath(import.meta.url)), 'webcheck.js'), hasPages(process.cwd()), docs(process.cwd())));
     }
   } catch {

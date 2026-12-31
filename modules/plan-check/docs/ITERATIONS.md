@@ -42,3 +42,7 @@ The version is frozen at the commit that adds this text. Round 8 (plain 2, modul
 4 locked tasks, Sonnet, one sitting, each task once per side (8 runs), same frozen version. Reported whatever it says. With 4 runs per side it cannot prove a difference; it can only show a surprise.
 
 **Exam result: no difference.** Plain 3/4, module 3/4. Both failed `booking-page` (plain missed 3 checks, module 1). Cost -13%, one run each, so this may be luck. Sonnet finishes most of these tasks without help. A gain on Sonnet is **not shown**.
+
+## Finish gate, separate test (36 runs)
+
+No fake finishes in 24 tempting runs, so nothing to catch. It spoke on honest work in 3 of 6 runs. Deleted. Details: `eval/GATE-TEST.md`.

@@ -5,6 +5,7 @@
   "do_not_use_when": ["questions with no code change", "writing text only"],
   "tools": [],
   "commands": ["node dist/webcheck.js <file.html | localhost URL>"],
-  "hooks": ["SessionStart", "Stop"],
-  "always_on_tokens": 275
+  "hooks": ["SessionStart"],
+  "always_on_tokens": 275,
+  "always_on_tokens_note": "measured on Haiku in an empty folder; 410 in a folder with five guide files and a web page"
 }
