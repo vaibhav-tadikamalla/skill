@@ -1,0 +1,28 @@
+"""Compares arms from results/<round>.jsonl (several rounds may be given). Usage: python3 report.py r1 [r2 ...] [--model haiku]"""
+import json, random, sys
+from collections import defaultdict
+from pathlib import Path
+here = Path(__file__).resolve().parent; args = sys.argv[1:]; model = None
+if "--model" in args: i = args.index("--model"); model = args[i + 1]; del args[i:i + 2]
+rows = [json.loads(l) for a in args for l in open(here / "results" / f"{a}.jsonl")]
+rows = [r for r in rows if r["cost"] is not None and (not model or r["model"] == model)]
+by = defaultdict(lambda: defaultdict(list))
+for r in rows: by[r["arm"]][r["task"]].append(r)
+mean = lambda x: sum(x) / len(x)
+arms = sorted(by, key=lambda a: a != "plain"); tasks = sorted({r["task"] for r in rows})
+print(f"{'arm':<10}{'runs':>5}{'pass':>6}{'cost/finished':>15}{'cost/run':>10}{'turns':>7}{'tools':>7}{'out tok':>9}{'cache wr':>10}{'cache rd':>10}{'secs':>7}{'used':>6}{'trims':>7}")
+for a in arms:
+    R = [r for t in by[a].values() for r in t]; ok = sum(r["ok"] for r in R); m = lambda k: mean([r[k] or 0 for r in R])
+    print(f"{a:<10}{len(R):>5}{ok:>6}{sum(r['cost'] for r in R)/max(ok,1):>15.5f}{m('cost'):>10.5f}{m('turns'):>7.1f}{m('tools'):>7.1f}{m('out'):>9.0f}{m('cache_write'):>10.0f}{m('cache_read'):>10.0f}{m('secs'):>7.1f}{sum(r['used'] for r in R):>6}{sum(r['trims'] for r in R):>7}")
+print("\nmean cost per task (cents)\n" + " " * 22 + "".join(f"{a:>12}" for a in arms))
+for t in tasks: print(f"{t:<22}" + "".join(f"{mean([r['cost'] for r in by[a][t]])*100:>8.3f} {sum(r['ok'] for r in by[a][t])}/{len(by[a][t])}" if by[a][t] else f"{'-':>12}" for a in arms))
+random.seed(1); base = by.get("plain")
+for a in arms:
+    if a == "plain" or not base: continue
+    T = [t for t in tasks if by[a][t] and base[t]]
+    diff = lambda pick: sum(mean(pick(by[a][t])) for t in T) / sum(mean(pick(base[t])) for t in T) - 1
+    d = diff(lambda R: [r["cost"] for r in R])
+    boot = sorted(diff(lambda R: [r["cost"] for r in random.choices(R, k=len(R))]) for _ in range(4000)); lo, hi = boot[200], boot[-201]
+    few = min(len(x[t]) for x in (by[a], base) for t in T) < 2
+    print(f"\n{a} vs plain, same tasks: cost {d:+.1%}  90% interval [{lo:+.1%}, {hi:+.1%}]  cheaper on {sum(mean([r['cost'] for r in by[a][t]]) < mean([r['cost'] for r in base[t]]) for t in T)}/{len(T)} tasks  "
+          + ("no clear difference" if lo < 0 < hi else "clear" ) + ("  (some tasks have 1 run: interval too narrow)" if few else ""))
