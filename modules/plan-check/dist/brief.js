@@ -8,7 +8,7 @@ export function brief(webcheckPath) {
         '- Tiny fix: just do it, nothing extra.',
         '- Otherwise read the project\'s docs and rules first. Then note in 2-5 short lines what must be true at the end, including edge cases and every other place the change touches.',
         '- If a fact only the user can know is missing and a wrong guess would matter, stop before editing and ask: at most 3 questions, each with a suggested default. Do not build a placeholder instead.',
-        '- Bug: fix the cause where it starts, so that nothing else can hit it.',
+        '- Bug: find the cause before fixing, then read the other code that uses the same part and look for the same fault there.',
         '- Prove those lines with one short run after the last edit. Do not repeat checks that passed. Never weaken a test. After 3 failed tries, stop and say what is still broken.',
         `- Web page: node "${webcheckPath}" <file.html | localhost URL> lists its faults. Add --run '<script>' to test behaviour in it, instead of setting up a browser yourself.`,
     ].join('\n');
