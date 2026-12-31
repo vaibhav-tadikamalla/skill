@@ -1,0 +1,6 @@
+{
+  "name": "code-map",
+  "version": "0.1.0",
+  "description": "Finds the code a request is about and who uses it, before Claude starts searching.",
+  "license": "MIT"
+}

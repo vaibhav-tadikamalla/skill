@@ -1,0 +1,181 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { extract } from '../src/extract.ts'
+import { answer, BUDGET_CHARS, codeNames } from '../src/lookup.ts'
+import { projectRoot, Store } from '../src/store.ts'
+import { Linker, mention } from '../src/uses.ts'
+import { searchWords, words } from '../src/words.ts'
+
+const CLI = fileURLToPath(new URL('../dist/cli.mjs', import.meta.url))
+
+function project(files: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), 'code-map-'))
+  execFileSync('git', ['init', '-q'], { cwd: dir })
+  const write = (p: string, s: string) => { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), s) }
+  for (const [p, s] of Object.entries(files)) write(p, s)
+  const root = projectRoot(dir)!
+  const store = new Store(root, ':memory:')
+  return { root, store, write, done: () => { store.close(); rmSync(dir, { recursive: true }) } }
+}
+const uses = (store: Store, name: string, path: string) => {
+  const u = new Linker(store).uses(store.named(name).find(d => d.path === path)!)
+  const at = (l: typeof u.sure) => l.map(x => `${x.path}:${x.line}`).sort()
+  return { sure: at(u.sure), unsure: at(u.unsure), other: u.other }
+}
+
+test('splits names into words', () => {
+  assert.equal(words('getUserByID'), 'get user by id getuserbyid')
+  assert.deepEqual(searchWords('Where is the parseHTML function?'), ['parse', 'html', 'parsehtml'])
+})
+
+test('finds code names in a prompt', () => {
+  assert.deepEqual(codeNames('Rename `Foo.bar()` and call loadUser or do_it() in src/a.ts, not JavaScript.'), ['Foo.bar', 'loadUser', 'do_it', 'JavaScript'])
+})
+
+test('reads TypeScript definitions and imports', async () => {
+  const f = await extract('a.ts', `import D, { x as y } from './b'
+/** Says hi. */
+export class A { run(n: number) { return n } }
+export const go = async () => 1
+export * from './c'
+const { q } = require('./d')`)
+  assert.deepEqual(f.defs.map(d => `${d.kind} ${d.parent}.${d.name}:${d.line}`), ['class .A:3', 'method A.run:3', 'function .go:4'])
+  assert.match(f.defs[0]!.doc, /Says hi/)
+  assert.deepEqual(f.imports.map(i => `${i.local}<${i.imported}<${i.module}`), ['D<default<./b', 'y<x<./b', '*<*<./c', 'q<q<./d'])
+})
+
+test('reads Python definitions and imports', async () => {
+  const f = await extract('a.py', `from .b import x as y, z
+import os.path as p
+@deco
+def f(a,
+      b):
+    "Doc."
+class C(Base):
+    lim = 3
+    async def m(self): pass
+`)
+  assert.deepEqual(f.defs.map(d => `${d.kind} ${d.parent}.${d.name}:${d.line}-${d.end}`), ['function .f:3-6', 'class .C:7-9', 'attribute C.lim:8-8', 'method C.m:9-9'])
+  assert.deepEqual(f.imports.map(i => `${i.local}<${i.imported}<${i.module}`), ['y<x<.b', 'z<z<.b', 'p<*<os.path'])
+})
+
+test('ignores names in comments and strings', () => {
+  assert.equal(mention('// call foo here', 'foo'), 'none')
+  assert.equal(mention('x = "foo"', 'foo'), 'none')
+  assert.equal(mention('x.foo()', 'foo'), 'member')
+  assert.equal(mention('foo(x.foo)', 'foo'), 'plain')
+})
+
+test('links uses through re-exports, aliases and renames, and separates same names', async () => {
+  const p = project({
+    'tsconfig.json': '{ "compilerOptions": { "paths": { "@/*": ["./src/*"], }, }, } // comment',
+    'src/a.ts': 'export function load() {}\nload()',
+    'src/index.ts': "export { load } from './a'",
+    'src/b.ts': "import { load } from '@/index'\nload()",
+    'src/c.ts': "import { load as get } from './a.js'\nget()",
+    'src/d.ts': "import * as api from './index'\napi.load()",
+    'src/e.ts': 'function load() {}\nload()',
+    'src/f.ts': 'thing.load()',
+    'src/g.ts': "import { load } from 'other-package'\nload()",
+  })
+  try {
+    await p.store.refresh()
+    const u = uses(p.store, 'load', 'src/a.ts')
+    assert.deepEqual(u.sure, ['src/a.ts:2', 'src/b.ts:1', 'src/b.ts:2', 'src/c.ts:1', 'src/c.ts:2', 'src/d.ts:2', 'src/index.ts:1'])
+    assert.ok(!u.unsure.some(x => /src\/[eg]\.ts/.test(x)), 'same name from elsewhere is left out')
+  } finally { p.done() }
+})
+
+test('links Python imports', async () => {
+  const p = project({
+    'pkg/__init__.py': 'from .core import run\n', 'pkg/core.py': 'def run():\n    pass\n',
+    'app.py': 'from pkg import run\nrun()\n', 'b.py': 'import pkg.core\npkg.core.run()\n', 'c.py': 'x.run()\n',
+  })
+  try {
+    await p.store.refresh()
+    const u = uses(p.store, 'run', 'pkg/core.py')
+    assert.deepEqual(u.sure, ['app.py:1', 'app.py:2', 'b.py:2', 'pkg/__init__.py:1'])
+    assert.deepEqual(u.unsure, ['c.py:1'])
+  } finally { p.done() }
+})
+
+test('never answers from a stale index', async () => {
+  const p = project({ 'a.ts': 'export function one() {}\n' })
+  try {
+    await p.store.refresh()
+    p.write('a.ts', '\n\nexport function one() {}\n')
+    await p.store.refresh()
+    assert.equal(p.store.named('one')[0]!.line, 3)
+    // Same size and same mtime right after indexing: only the "too recent to trust" rule catches it.
+    const st = statSync(join(p.root, 'a.ts'))
+    p.write('a.ts', '\n\nexport function two() {}\n')
+    utimesSync(join(p.root, 'a.ts'), st.atime, st.mtime)
+    await p.store.refresh()
+    assert.equal(p.store.named('one').length, 0)
+    assert.equal(p.store.named('two').length, 1)
+    rmSync(join(p.root, 'a.ts'))
+    await p.store.refresh()
+    assert.equal(p.store.named('two').length, 0)
+    assert.equal(answer(p.store, 'where is `two`?'), '')
+  } finally { p.done() }
+})
+
+test('keeps answers inside the budget and free of control characters', async () => {
+  const files: Record<string, string> = { 'src/core.ts': 'export function hot() {}\n', 'src/\u001b[31mevil\u202e.ts': "import { hot } from './core'\nhot()" }
+  for (let i = 0; i < 300; i++) files[`src/user${i}.ts`] = "import { hot } from './core'\nexport const f = () => hot()\n"
+  const p = project(files)
+  try {
+    await p.store.refresh()
+    const a = answer(p.store, 'rename `hot`')
+    assert.ok(a.length < BUDGET_CHARS + 400, String(a.length))
+    assert.match(a, /more files not listed/)
+    assert.doesNotMatch(a, /[\u001b\u202e]/)
+  } finally { p.done() }
+})
+
+test('does not follow links out of the project', async () => {
+  const p = project({ 'a.ts': 'export const x = 1' })
+  try {
+    symlinkSync('/etc/hosts', join(p.root, 'leak.ts'))
+    await p.store.refresh()
+    assert.deepEqual(p.store.files, ['a.ts'])
+  } finally { p.done() }
+})
+
+test('says nothing for prompts that are not about code', async () => {
+  const p = project({ 'a.ts': 'export function parseThing() {}', 'b.ts': 'export function sendMail() {}' })
+  try {
+    await p.store.refresh()
+    for (const q of ['commit and push', 'yes please', 'thanks, looks good']) assert.equal(answer(p.store, q), '')
+  } finally { p.done() }
+})
+
+const hook = (cmd: string, input: string, env: Record<string, string> = {}) =>
+  spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', CLI, cmd], { input, encoding: 'utf8', env: { ...process.env, CODE_MAP: '', ...env } })
+
+test('the hook adds context, and stays quiet when small, off or broken', () => {
+  const p = project({ 'a.ts': 'export function parseThing() {}' })
+  const data = mkdtempSync(join(tmpdir(), 'code-map-data-'))
+  const input = JSON.stringify({ cwd: p.root, prompt: 'what is parseThing?' })
+  try {
+    const on = hook('prompt', input, { CODE_MAP_DATA: data, CODE_MAP_MIN_FILES: '1' })
+    const out = JSON.parse(on.stdout).hookSpecificOutput
+    assert.equal(out.hookEventName, 'UserPromptSubmit')
+    assert.match(out.additionalContext, /parseThing at a\.ts:1/)
+    const quiet: [string, Record<string, string>][] = [
+      [input, { CODE_MAP_DATA: data }], [input, { CODE_MAP_DATA: data, CODE_MAP: 'off' }],
+      ['not json', { CODE_MAP_DATA: data }], ['', { CODE_MAP_DATA: data }],
+      [input, { CODE_MAP_DATA: '/dev/null/x', CODE_MAP_MIN_FILES: '1' }],
+      [JSON.stringify({ cwd: '/', prompt: 'x' }), { CODE_MAP_DATA: data }],
+    ]
+    for (const [i, env] of quiet) {
+      const r = hook('prompt', i, env)
+      assert.equal(r.status, 0); assert.equal(r.stdout, ''); assert.equal(r.stderr, '')
+    }
+  } finally { p.done(); rmSync(data, { recursive: true }) }
+})
