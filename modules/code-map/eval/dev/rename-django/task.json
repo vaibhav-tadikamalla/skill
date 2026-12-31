@@ -1,0 +1,5 @@
+{
+  "repo": "django",
+  "kind": "rename",
+  "prompt": "Rename `get_fixed_timezone` to `fixed_offset_timezone` across the project: the code, the tests, and the reference docs under docs/ref. Leave the old release notes as they are. No alias for the old name."
+}

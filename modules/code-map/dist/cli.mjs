@@ -4695,12 +4695,19 @@ function useLines(linker, store, d, room) {
   const show = (list, label) => {
     if (!list.length) return;
     const files = group(list);
+    const brief = list.filter((x) => !TEST.test(x.path)).length <= 12;
     out2.push(`  ${label}: ${list.length} line${list.length > 1 ? "s" : ""} in ${files.length} file${files.length > 1 ? "s" : ""}`);
     let i2 = 0;
     for (; i2 < files.length; i2++) {
       const [path, xs] = files[i2];
       const defs = store.inFile(path).filter((x) => !FIELDS.has(x.kind) && x.kind !== "variable");
       const seen = /* @__PURE__ */ new Set();
+      if (brief && !TEST.test(path)) {
+        const rows = xs.map((x) => `    ${clean(path)}:${x.line}: ${cut(x.text, 120)}`);
+        if ([...out2, ...rows].join("\n").length > room) break;
+        out2.push(...rows);
+        continue;
+      }
       const at = xs.slice(0, 12).map((x) => {
         const inside = defs.filter((y) => y.line <= x.line && y.end >= x.line).sort((a, b) => a.end - a.line - (b.end - b.line))[0];
         const tag = inside ? full(inside).split(".").slice(-2).join(".").slice(0, 60) : "";

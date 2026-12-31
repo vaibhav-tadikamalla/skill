@@ -49,12 +49,20 @@ function useLines(linker: Linker, store: Store, d: DefRow, room: number): string
   const show = (list: Use[], label: string) => {
     if (!list.length) return
     const files = group(list)
+    const brief = list.filter(x => !TEST.test(x.path)).length <= 12
     out.push(`  ${label}: ${list.length} line${list.length > 1 ? 's' : ''} in ${files.length} file${files.length > 1 ? 's' : ''}`)
     let i = 0
     for (; i < files.length; i++) {
       const [path, xs] = files[i]!
       const defs = store.inFile(path).filter(x => !FIELDS.has(x.kind) && x.kind !== 'variable')
       const seen = new Set<string>()
+      if (brief && !TEST.test(path)) {
+        // Few enough uses to show the lines themselves, so nobody has to search again to see them.
+        const rows = xs.map(x => `    ${clean(path)}:${x.line}: ${cut(x.text, 120)}`)
+        if ([...out, ...rows].join('\n').length > room) break
+        out.push(...rows)
+        continue
+      }
       const at = xs.slice(0, 12).map(x => {
         const inside = defs.filter(y => y.line <= x.line && y.end >= x.line).sort((a, b) => (a.end - a.line) - (b.end - b.line))[0]
         const tag = inside ? full(inside).split('.').slice(-2).join('.').slice(0, 60) : ''

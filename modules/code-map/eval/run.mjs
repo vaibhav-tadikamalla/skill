@@ -1,0 +1,146 @@
+// Runs whole Claude Code sessions on the tasks and records cost and pass/fail.
+//   node eval/run.mjs setup                      fetch the projects, install what the checks need, build the rival
+//   node eval/run.mjs verify [dev|exam] [task]     every check must fail untouched and pass on the reference solution
+//   node eval/run.mjs run <round> [options]      --set dev --arms plain,codemap --reps 2 --model haiku --tasks a,b
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = fileURLToPath(new URL('.', import.meta.url)), plugin = join(here, '..')
+const work = process.env.EVAL_WORK || join(tmpdir(), 'code-map-eval')
+const base = join(work, 'base'), venv = join(work, 'venv'), rival = join(work, 'codegraph')
+const repos = JSON.parse(readFileSync(join(here, 'repos.json'), 'utf8'))
+const sh = (cmd, args, opt = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 1e9, ...opt })
+const tasksOf = set => readdirSync(join(here, set)).map(name => ({ name, set, dir: join(here, set, name), ...JSON.parse(readFileSync(join(here, set, name, 'task.json'), 'utf8')) }))
+
+function setup() {
+  mkdirSync(base, { recursive: true })
+  for (const [name, [repo, commit]] of Object.entries(repos)) {
+    const d = join(base, name)
+    if (existsSync(join(d, '.ready'))) continue
+    sh('git', ['init', '-q', d]); sh('git', ['fetch', '-q', '--depth', '1', `https://github.com/${repo}`, commit], { cwd: d }); sh('git', ['checkout', '-q', 'FETCH_HEAD'], { cwd: d })
+    // Only the checks and Claude's own test runs need these. Install scripts stay off.
+    if (name === 'hono') sh('npm', ['install', '--ignore-scripts', '--no-package-lock'], { cwd: d })
+    if (name === 'core') sh('npx', ['-y', 'pnpm@10', 'install', '--ignore-scripts', '--config.manage-package-manager-versions=false'], { cwd: d })
+    sh('git', ['checkout', '-q', '.'], { cwd: d })
+    appendFileSync(join(d, '.git/info/exclude'), '.ready\n.codegraph/\nnode_modules\n__pycache__/\n')
+    writeFileSync(join(d, '.ready'), '')
+    console.log('ok', name)
+  }
+  if (!existsSync(venv)) {
+    sh('python3', ['-m', 'venv', venv])
+    sh(join(venv, 'bin/pip'), ['-q', 'install', 'pytest', 'cryptography', 'asgiref', 'sqlparse', 'scrapy', 'testfixtures', 'pytest-twisted', 'formerly'])
+    sh(join(venv, 'bin/pip'), ['-q', 'uninstall', '-y', 'scrapy'])
+  }
+  if (!existsSync(join(rival, 'dist/db/schema.sql'))) {
+    const src = join(plugin, '.sources/codegraph')
+    for (const f of ['src', 'scripts', 'package.json', 'package-lock.json', 'tsconfig.json']) cpSync(join(src, f), join(rival, f), { recursive: true })
+    sh('npm', ['ci', '--ignore-scripts'], { cwd: rival }); sh('npx', ['tsc'], { cwd: rival }); sh('npm', ['run', '-s', 'copy-assets'], { cwd: rival })
+  }
+}
+
+let serial = 0
+function copy(repo) {
+  const root = join(work, 'runs', `${process.pid}-${++serial}`), dir = join(root, 'app')
+  mkdirSync(dir, { recursive: true })
+  // node_modules is linked because it is large; everything else is a real copy with its dates kept.
+  const entries = readdirSync(join(base, repo)).filter(f => f !== 'node_modules').map(f => join(base, repo, f))
+  sh('cp', ['-a', '--reflink=auto', ...entries, dir])
+  if (existsSync(join(base, repo, 'node_modules'))) symlinkSync(join(base, repo, 'node_modules'), join(dir, 'node_modules'))
+  return { root, dir }
+}
+const cleanEnv = dir => ({ PATH: `${join(venv, 'bin')}:${process.env.PATH}`, HOME: process.env.HOME, LANG: 'C.UTF-8', PYTHONPATH: dir, PYTHONDONTWRITEBYTECODE: '1' })
+
+function verdict(task, dir, reply) {
+  const r = spawnSync(process.execPath, [join(task.dir, 'check.mjs')], { cwd: dir, env: { ...cleanEnv(dir), REPLY: reply }, encoding: 'utf8', timeout: 400000 })
+  return { pass: r.status === 0, why: r.status === 0 ? '' : (r.stdout + r.stderr).slice(-600) }
+}
+
+async function pool(jobs, n) { await Promise.all(Array.from({ length: n }, async () => { while (jobs.length) await jobs.shift()() })) }
+
+async function verify(set, only) {
+  await pool(tasksOf(set).filter(t => !only || t.name === only).map(t => async () => {
+    const { root, dir } = copy(t.repo)
+    const before = verdict(t, dir, '')
+    const { solve } = await import(join(t.dir, 'solution.mjs'))
+    const reply = solve(dir, sh) ?? ''
+    const after = verdict(t, dir, reply)
+    console.log(`${!before.pass && after.pass ? 'good' : 'BAD '} ${t.name}  untouched: ${before.why.split('\n')[0].slice(0, 90)}  solved: ${after.pass ? 'pass' : after.why}`)
+    rmSync(root, { recursive: true })
+  }), 4)
+}
+
+const ARMS = {
+  plain: () => ({ args: [], env: {} }),
+  codemap: (dir, root) => {
+    const p = join(work, 'plugin')
+    const env = { CODE_MAP_DATA: join(root, 'map'), ...(process.env.CODE_MAP_MIN_FILES ? { CODE_MAP_MIN_FILES: process.env.CODE_MAP_MIN_FILES } : {}) }
+    sh(process.execPath, ['--disable-warning=ExperimentalWarning', join(p, 'dist/cli.mjs'), 'index', dir], { env: { ...cleanEnv(dir), ...env } })
+    return { args: ['--plugin-dir', p], env, used: log => existsSync(join(root, 'map/log.jsonl')) && /"chars":[1-9]/.test(readFileSync(join(root, 'map/log.jsonl'), 'utf8')) }
+  },
+  codegraph: (dir, root) => {
+    const bin = join(rival, 'dist/bin/codegraph.js'), env = { DO_NOT_TRACK: '1', CODEGRAPH_TELEMETRY: '0' }
+    sh(process.execPath, [bin, 'init', dir], { env: { ...cleanEnv(dir), ...env } })
+    writeFileSync(join(root, 'mcp.json'), JSON.stringify({ mcpServers: { codegraph: { command: process.execPath, args: [bin, 'serve', '--mcp'], env } } }))
+    writeFileSync(join(root, 'hook.json'), JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: `"${process.execPath}" "${bin}" prompt-hook` }] }] } }))
+    return {
+      args: ['--mcp-config', join(root, 'mcp.json'), '--settings', join(root, 'hook.json'), '--allowedTools', 'mcp__codegraph'], env,
+      used: log => /"name":"mcp__codegraph/.test(log) || log.split('\n').some(l => l.includes('"hook_response"') && l.includes('UserPromptSubmit') && /codegraph/i.test(JSON.parse(l).output ?? '')),
+    }
+  },
+}
+
+function claude(prompt, dir, root, model, arm) {
+  mkdirSync(join(root, 'cfg'), { recursive: true })
+  const args = ['-p', prompt, '--model', model, '--effort', 'medium', '--output-format', 'stream-json', '--verbose', '--include-hook-events',
+    '--setting-sources', '', '--strict-mcp-config', '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash', 'Read', 'Edit', 'Write', 'Grep', 'Glob',
+    '--disallowedTools', 'Agent', 'Task', 'WebFetch', 'WebSearch', '--max-budget-usd', '3', ...arm.args]
+  const env = { ...cleanEnv(dir), CLAUDE_CONFIG_DIR: join(root, 'cfg'), ...(process.env.ANTHROPIC_BASE_URL ? { ANTHROPIC_BASE_URL: process.env.ANTHROPIC_BASE_URL } : {}), ...arm.env }
+  return new Promise(done => {
+    const p = spawn('claude', args, { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] })
+    let out = '', err = ''
+    const timer = setTimeout(() => p.kill('SIGKILL'), 900000)
+    p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d)
+    p.on('close', () => { clearTimeout(timer); done({ out, err }) })
+  })
+}
+
+async function run(round, o) {
+  const p = join(work, 'plugin')
+  rmSync(p, { recursive: true, force: true })
+  for (const f of ['.claude-plugin', 'hooks', 'dist', 'skills', '.mcp.json']) if (existsSync(join(plugin, f))) cpSync(join(plugin, f), join(p, f), { recursive: true })
+  const names = o.tasks?.split(','), arms = o.arms.split(',')
+  const jobs = []
+  for (const t of tasksOf(o.set)) if (!names || names.includes(t.name)) for (const arm of arms) for (let rep = 1; rep <= Number(o.reps); rep++) jobs.push({ t, arm, rep })
+  for (let i = jobs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [jobs[i], jobs[j]] = [jobs[j], jobs[i]] }
+  const file = join(here, 'results', `${round}.jsonl`), logs = join(work, 'logs', round)
+  mkdirSync(logs, { recursive: true }); mkdirSync(join(here, 'results'), { recursive: true })
+  console.log(`${jobs.length} measured runs`)
+  await pool(jobs.map(({ t, arm, rep }) => async () => {
+    const { root, dir } = copy(t.repo)
+    const t0 = Date.now(), a = ARMS[arm](dir, root), setupMs = Date.now() - t0
+    const { out, err } = await claude(t.prompt, dir, root, o.model, a)
+    const id = `${t.name}.${arm}.${rep}`
+    writeFileSync(join(logs, id + '.jsonl'), out)
+    const last = out.trim().split('\n').reverse().map(l => { try { return JSON.parse(l) } catch { return {} } }).find(l => l.type === 'result')
+    const v = last && !last.is_error ? verdict(t, dir, last.result ?? '') : { pass: false, why: 'no result: ' + (last?.result ?? err).slice(-300) }
+    const u = last?.usage ?? {}
+    const row = { round, task: t.name, kind: t.kind, arm, rep, model: o.model, pass: v.pass, cost: last?.total_cost_usd, turns: last?.num_turns, ms: last?.duration_ms, setup_ms: setupMs,
+      input: u.input_tokens, cache_write: u.cache_creation_input_tokens, cache_read: u.cache_read_input_tokens, output: u.output_tokens, used: a.used ? a.used(out) : null, ...(v.pass ? {} : { why: v.why.slice(0, 400) }) }
+    appendFileSync(file, JSON.stringify(row) + '\n')
+    console.log(`${v.pass ? 'pass' : 'FAIL'} ${id} $${row.cost?.toFixed(4)} ${row.turns} turns ${Math.round(row.ms / 1000)}s${row.used === false ? ' NOT USED' : ''} ${v.pass ? '' : row.why.split('\n')[0].slice(0, 120)}`)
+    spawnSync('pkill', ['-f', `${rival}/.*${dir}`])
+    rmSync(root, { recursive: true, force: true })
+  }), Number(o.jobs))
+}
+
+const [cmd, name, ...rest] = process.argv.slice(2)
+if (cmd === 'setup') setup()
+if (cmd === 'verify') await verify(name ?? 'dev', rest[0])
+if (cmd === 'run') {
+  const o = { set: 'dev', arms: 'plain,codemap', reps: '1', model: 'haiku', jobs: '4' }
+  for (let i = 0; i < rest.length; i += 2) o[rest[i].slice(2)] = rest[i + 1]
+  await run(name, o)
+}

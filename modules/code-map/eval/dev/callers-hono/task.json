@@ -1,0 +1,5 @@
+{
+  "repo": "hono",
+  "kind": "callers",
+  "prompt": "`checkOptionalParameter` returns null when a path has no optional parameter. Change it to always return an array: the list of paths to register, which is just the path itself when there is nothing optional. Its return type becomes string[]. Simplify every caller to match, and update its tests."
+}

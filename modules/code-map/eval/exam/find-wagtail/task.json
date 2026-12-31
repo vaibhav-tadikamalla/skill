@@ -1,0 +1,5 @@
+{
+  "repo": "wagtail",
+  "kind": "find",
+  "prompt": "If an editor saves a page without a slug and a sibling page already uses the obvious one, we pick a different slug. Which method finds the free slug, and which method calls it?\n\nEnd your reply with one JSON object on its own line, like this: {\"method\": \"name\", \"file\": \"path\", \"called_by\": \"name\"}"
+}

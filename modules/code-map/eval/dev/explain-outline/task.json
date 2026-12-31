@@ -1,0 +1,5 @@
+{
+  "repo": "outline",
+  "kind": "explain",
+  "prompt": "When someone is @mentioned in a new comment, how do they end up getting an email? Trace it from the background processor that receives the comment event up to the point where the mail is handed to the mail sender. Explain it in a few sentences and list the files it passes through in order.\n\nEnd your reply with one JSON object on its own line, like this: {\"files\": [\"path\", \"path\"]}"
+}

@@ -1,0 +1,10 @@
+{
+  "hono": ["honojs/hono", "62afa2ad9d617db720ba97a1bec20aa75116f615"],
+  "django": ["django/django", "f4fa8276dde1587cdc79d5eb6c97ab3122f680b7"],
+  "outline": ["outline/outline", "910cc5cc5dfeeae678d0defa3acdc3dd1b712620"],
+  "pyjwt": ["jpadilla/pyjwt", "690858164defad7b191b9ed8d760cbca445c6df8"],
+  "scrapy": ["scrapy/scrapy", "686e4eb6b65b1a3507141a6592f6bdffa7b14576"],
+  "nest": ["nestjs/nest", "916bf6b4071fd869977e566ea4a78a8410bdd0d8"],
+  "wagtail": ["wagtail/wagtail", "3578701d17427a0b19f4c676fe7019162434cf52"],
+  "core": ["vuejs/core", "c1031d139e39c0fded91ce4a8bb71c7d2b07c5ae"]
+}
