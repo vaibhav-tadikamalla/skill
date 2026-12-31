@@ -34,7 +34,7 @@ for (const arm of arms) {
   console.log(`\n${arm}: repeated mistakes ${misses}/${needs.length} (${((100 * misses) / needs.length || 0).toFixed(0)}%); ` +
     `no-memory tasks ${none.filter((r) => r.pass).length}/${none.length} pass, mean cost $${mean(none.map((r) => r.lastCost)).toFixed(5)}; ` +
     `memory tasks last chat $${mean(needs.map((r) => r.lastCost)).toFixed(5)}, all chats $${mean(needs.map((r) => r.allCost)).toFixed(5)}`);
-  console.log(`  saved ${mine.reduce((n, r) => n + r.module.saved, 0)}, runs with a note shown: needs ${needs.filter((r) => r.module.shownInLast).length}, none ${none.filter((r) => r.module.shownInLast).length}; built-in notes ${mine.reduce((n, r) => n + r.builtinNotes, 0)}`);
+  console.log(`  saved ${mine.reduce((n, r) => n + r.module.saved, 0)}, runs with a note shown: needs ${needs.filter((r) => r.module.shownTaught ?? r.module.shownInLast).length}, none ${none.filter((r) => r.module.shownTaught ?? r.module.shownInLast).length}; built-in notes ${mine.reduce((n, r) => n + r.builtinNotes, 0)}`);
 }
 const split = (arm: string) => {
   const needs = valid.filter((r) => r.arm === arm && r.kind !== 'none');
