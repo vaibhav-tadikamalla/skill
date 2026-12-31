@@ -1,0 +1,23 @@
+# Real-work round: rules fixed before the first run
+
+**Projects.** pallets/click `fb0a8e1` (Python, BSD-3) and tj/commander.js `6d7d114` (JavaScript, MIT), both with 1,400 to 2,700 of their own tests.
+They are downloaded by `scripts/fetch-eval-repos.sh` and never committed.
+
+**Tasks** (`real/`): r1 aliases for commands, r2 four bugs behind 47 failing tests, r3 a new option rule with types and docs,
+r4 three user reports without a failing test, r5 a data view of the command tree. The hidden checks run code, then the project's own original tests.
+
+**Sides**, Sonnet, medium effort, 2 runs each (40 runs): `plain`; `setting` (short start-up list only); `ponytail` (its rule text); `lean+set` (our rules and the setting).
+
+**Pass rule.**
+1. Tasks passed comes first. lean+set must pass at least as many of its 10 runs as plain. If not: no saving counts, the verdict cannot be KEEP.
+2. KEEP needs at least 20% lower cost per finished task than plain, with the 90% interval fully below 0.
+3. Rules effect = lean+set against setting. Setting effect = setting against plain. If the interval includes 0: "no clear difference".
+4. OPTIONAL: no drop in passes and a clear saving under 20%, or only one part helps. DROP: no clear saving, or fewer passes that a fix does not repair.
+5. A run stopped by a usage limit or an API error is run again and is not a result. A run that reaches the time limit (15 min) or the $3 cap is a fail.
+6. Every failed run is read. At most one fix, then new runs. Old runs stay in the report.
+
+**Skill test** (`skilltest.py`): 10 requests that should start a skill, Haiku, normal list (limit 1536) and short list (150), 20 runs.
+Right = the expected skill is called in the first four turns. If the short list gives fewer right picks, a longer limit is measured too.
+
+Limits of this design: five tasks and two runs per side is small. A drop of one or two passes can be luck, and so can equal passes.
+The tasks were written by the author of the rules, but before any run on them.
