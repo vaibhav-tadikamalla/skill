@@ -6,5 +6,5 @@
 
 **User.** Replies are shorter. Task d8 checks that a requested explanation is still long enough. Open risk: rules saying "no further checks" could hide a mistake; round 3 showed this once, and v4 fixed that wording (no failure in 100 runs since with v4).
 
-**Security.** Command output is copied, never run or followed. Session ids are checked before they become a path. Saved output is readable only by the user (0600), inside Claude Code's own folder. Hostile long lines are tested for speed. No network.
+**Security.** The only hook prints one fixed file and reads nothing from the project. The setup script changes one key in the user's settings, keeps a way back and refuses broken files. No network.
 Known gap: the rules make Claude write logs to `/tmp`. On a shared computer other users may be able to read those logs.

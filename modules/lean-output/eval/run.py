@@ -26,7 +26,6 @@ def arm_args(arm, tmp, plugin):
     if arm == "lean": return ["--plugin-dir", str(plugin)], {}
     if arm == "setting": return ["--settings", SETTING], {}
     if arm == "lean+set": return ["--plugin-dir", str(plugin), "--settings", SETTING], {}
-    if arm == "rules": return ["--plugin-dir", str(plugin)], {"LEAN_OUTPUT": "rules"}
     if arm == "ponytail":  # its rule text through our own hook; its own scripts (map, status line) are not run
         d = tmp / "arm-ponytail"; (d / ".claude-plugin").mkdir(parents=True, exist_ok=True); (d / "hooks").mkdir(exist_ok=True)
         (d / ".claude-plugin/plugin.json").write_text('{"name":"arm-ponytail","version":"0.0.1","description":"text arm"}')

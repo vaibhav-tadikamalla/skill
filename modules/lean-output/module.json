@@ -1,14 +1,12 @@
 {
   "name": "lean-output",
-  "purpose": "Finish coding work with fewer tokens: small complete changes, few turns, short replies, trimmed command noise.",
+  "purpose": "Finish coding work at lower cost: small complete changes, few turns, short replies, optional shorter start-up skill list.",
   "use_when": "Always on for coding sessions: writing, fixing, testing, building, reviewing.",
-  "do_not_use_when": "The user wants long teaching answers all session, or wants to see every line of raw output. Set LEAN_OUTPUT=off.",
+  "do_not_use_when": "The user wants long teaching answers all session. Set LEAN_OUTPUT=off.",
   "tools": [],
   "hooks": [
     "SessionStart",
-    "SubagentStart",
-    "PostToolUse:Bash",
-    "PostToolUse:Read (only its own saved files)"
+    "SubagentStart"
   ],
   "always_on_tokens": 430,
   "always_on_tokens_note": "measured: extra tokens in the first request (Haiku, rules v4). After the opt-in setup a session starts about 1,480 tokens smaller than plain.",

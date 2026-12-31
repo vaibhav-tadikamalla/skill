@@ -87,7 +87,7 @@ Its saving comes from fewer output tokens and fewer turns. That is the lever to 
 | Less-code rules | MERGE (ponytail wording cut to a few lines) | best evidence, but 870 tokens is too much |
 | Short-reply rules | MERGE (caveman exceptions + CTE size) | cheap; must not touch explanations |
 | Fewer turns rule | NEW | turns are what cost |
-| Success-output filter | REWRITE (caveman's keep-errors idea) | only if the measured window is worth it |
+| Success-output filter | REWRITE (caveman's keep-errors idea) | only if the measured window is worth it. **Measured: it was not, deleted in v0.2** |
 | Saved original + handle | REWRITE as a plain file with line numbers | Read and grep already work on it; no tool, no DB |
 | Lost bet | REWRITE (idea only, ELv2) | stops repeated wrong cuts |
 | Failing output | NEW: rule to log to a file; hook alternatives only if measured | the hook cannot replace it |

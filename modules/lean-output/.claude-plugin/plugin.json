@@ -1,7 +1,7 @@
 {
   "name": "lean-output",
-  "version": "0.1.0",
-  "description": "Finish the same work with fewer tokens: small complete changes, short replies, and long command output trimmed without hiding errors.",
+  "version": "0.2.0",
+  "description": "Finish the same work with fewer tokens: small complete changes, few steps, short replies.",
   "author": { "name": "vaibhav-tadikamalla" },
   "license": "MIT"
 }
