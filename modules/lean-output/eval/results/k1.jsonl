@@ -1,0 +1,20 @@
+{"round": "k1", "want": "after-action", "limit": 1536, "rep": 1, "model": "haiku", "picked": ["after-action"], "ok": true, "cost": 0.0037518900000000003, "first": 20545}
+{"round": "k1", "want": "fewer-permission-prompts", "limit": 150, "rep": 1, "model": "haiku", "picked": ["fewer-permission-prompts"], "ok": true, "cost": 0.00534897, "first": 18355}
+{"round": "k1", "want": "claude-api", "limit": 150, "rep": 1, "model": "haiku", "picked": [], "ok": false, "cost": 0.00400257, "first": 18357}
+{"round": "k1", "want": "sample-data", "limit": 1536, "rep": 1, "model": "haiku", "picked": ["sample-data"], "ok": true, "cost": 0.00459341, "first": 20540}
+{"round": "k1", "want": "after-action", "limit": 150, "rep": 1, "model": "haiku", "picked": ["after-action", "house-style"], "ok": true, "cost": 0.00339276, "first": 18369}
+{"round": "k1", "want": "simplify", "limit": 150, "rep": 1, "model": "haiku", "picked": [], "ok": false, "cost": 0.0028026300000000004, "first": 18364}
+{"round": "k1", "want": "house-style", "limit": 150, "rep": 1, "model": "haiku", "picked": [], "ok": false, "cost": 0.00298653, "first": 18370}
+{"round": "k1", "want": "api-contract", "limit": 150, "rep": 1, "model": "haiku", "picked": [], "ok": false, "cost": 0.0038472000000000003, "first": 18349}
+{"round": "k1", "want": "dataviz", "limit": 150, "rep": 1, "model": "haiku", "picked": ["dataviz"], "ok": true, "cost": 0.005354009999999999, "first": 18352}
+{"round": "k1", "want": "simplify", "limit": 1536, "rep": 1, "model": "haiku", "picked": [], "ok": false, "cost": 0.0030078300000000004, "first": 20544}
+{"round": "k1", "want": "zero-downtime", "limit": 150, "rep": 1, "model": "haiku", "picked": [], "ok": false, "cost": 0.0023003299999999997, "first": 18356}
+{"round": "k1", "want": "dataviz", "limit": 1536, "rep": 1, "model": "haiku", "picked": ["dataviz"], "ok": true, "cost": 0.00631001, "first": 20532}
+{"round": "k1", "want": "sample-data", "limit": 150, "rep": 1, "model": "haiku", "picked": ["sample-data"], "ok": true, "cost": 0.00491937, "first": 18359}
+{"round": "k1", "want": "fewer-permission-prompts", "limit": 1536, "rep": 1, "model": "haiku", "picked": ["fewer-permission-prompts"], "ok": true, "cost": 0.00520304, "first": 20534}
+{"round": "k1", "want": "house-style", "limit": 1536, "rep": 1, "model": "haiku", "picked": ["house-style"], "ok": true, "cost": 0.00360412, "first": 20550}
+{"round": "k1", "want": "update-config", "limit": 150, "rep": 1, "model": "haiku", "picked": [], "ok": false, "cost": 0.00160241, "first": 18347}
+{"round": "k1", "want": "claude-api", "limit": 1536, "rep": 1, "model": "haiku", "picked": ["claude-api"], "ok": true, "cost": 0.01640711, "first": 20532}
+{"round": "k1", "want": "api-contract", "limit": 1536, "rep": 1, "model": "haiku", "picked": [], "ok": false, "cost": 0.00407903, "first": 20522}
+{"round": "k1", "want": "zero-downtime", "limit": 1536, "rep": 1, "model": "haiku", "picked": [], "ok": false, "cost": 0.0033095600000000005, "first": 20534}
+{"round": "k1", "want": "update-config", "limit": 1536, "rep": 1, "model": "haiku", "picked": [], "ok": false, "cost": 0.0020712100000000004, "first": 20526}
