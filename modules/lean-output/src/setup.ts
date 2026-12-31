@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const KEY = "skillListingMaxDescChars";
-const VALUE = 150;
+const VALUE = 400; // 150 saves more but Claude then misses skills whose "Use when" part comes late (docs/ITERATIONS.md)
 const dir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
 const file = join(dir, "settings.json");
 const memo = join(dir, "lean-output-setup.json"); // the value that was there before
@@ -33,7 +33,7 @@ function main(action: string | undefined): string {
     if (typeof now === "number" && now < VALUE) return `Your ${KEY} is ${now}, already shorter than ${VALUE}. Nothing changed.`;
     writeFileSync(memo, JSON.stringify({ before: now ?? null }), { mode: 0o600 });
     save({ ...settings, [KEY]: VALUE });
-    return `On: ${KEY} is now ${VALUE} in ${file}${now === undefined ? "" : ` (was ${String(now)})`}. New sessions start with a shorter skill list. All skills still work. Undo: /lean-output:setup off`;
+    return `On: ${KEY} is now ${VALUE} in ${file}${now === undefined ? "" : ` (was ${String(now)})`}. New sessions start with a shorter skill list. All skills stay listed, but Claude may miss a few with very long descriptions; typing their name always works. Undo: /lean-output:setup off`;
   }
   if (action === "off") {
     if (!existsSync(memo) || now !== VALUE) return `Nothing to undo: ${KEY} was not set by lean-output.`;

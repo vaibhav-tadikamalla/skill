@@ -17,7 +17,7 @@ test("on then off gives the same settings back", () => {
   for (const before of [{ model: "opus", hooks: { a: [1] } }, { [KEY]: 900, x: 1 }]) {
     const s = start(JSON.stringify(before));
     assert.equal(s.run("on").status, 0);
-    assert.deepEqual(JSON.parse(s.read()), { ...before, [KEY]: 150 });
+    assert.deepEqual(JSON.parse(s.read()), { ...before, [KEY]: 400 });
     assert.equal(statSync(s.file).mode & 0o777, 0o640);
     s.run("on"); s.run("off");
     assert.deepEqual(JSON.parse(s.read()), before);
@@ -27,7 +27,7 @@ test("on then off gives the same settings back", () => {
 
 test("no settings file yet, and status changes nothing", () => {
   const s = start(); assert.match(s.run("status").stdout, /not set/); assert.ok(!existsSync(s.file));
-  s.run("on"); assert.deepEqual(JSON.parse(s.read()), { [KEY]: 150 });
+  s.run("on"); assert.deepEqual(JSON.parse(s.read()), { [KEY]: 400 });
 });
 
 test("broken or shorter settings are left alone", () => {
@@ -42,5 +42,5 @@ test("a value the user changed later is not undone", () => {
 
 test("a linked settings file stays a link", () => {
   const real = start('{"a":1}'); const s = start(); symlinkSync(real.file, s.file); s.run("on");
-  assert.ok(lstatSync(s.file).isSymbolicLink()); assert.equal(JSON.parse(real.read())[KEY], 150);
+  assert.ok(lstatSync(s.file).isSymbolicLink()); assert.equal(JSON.parse(real.read())[KEY], 400);
 });
