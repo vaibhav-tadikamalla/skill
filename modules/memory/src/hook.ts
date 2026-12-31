@@ -1,0 +1,86 @@
+// The only program of this plugin. Claude Code starts it on every prompt and at the end of every turn.
+// Rule: whatever goes wrong here, the user's work goes on. So every failure is logged and the exit code is always 0.
+import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { lesson, memoryLines, REQUEST, save } from './capture.ts';
+import { commandIn, isOff, runCommand } from './commands.ts';
+import { findProject, notesFolder } from './project.ts';
+import { pick, render } from './recall.ts';
+import { Store } from './store.ts';
+
+interface HookInput {
+  hook_event_name?: string;
+  session_id?: string;
+  cwd?: string;
+  prompt?: string;
+  last_assistant_message?: string;
+}
+
+const started = performance.now();
+const folder = notesFolder();
+
+/** Numbers and events only, never the text of a prompt or note. */
+function log(entry: Record<string, unknown>): void {
+  try {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    const file = join(folder, 'log.jsonl');
+    if ((statSync(file, { throwIfNoEntry: false })?.size ?? 0) > 500_000) renameSync(file, `${file}.old`);
+    const ms = Math.round(performance.now() - started);
+    appendFileSync(file, `${JSON.stringify({ at: new Date().toISOString(), ...entry, ms })}\n`, { mode: 0o600 });
+  } catch {
+    // nowhere left to report
+  }
+}
+
+async function main(): Promise<unknown> {
+  const input = JSON.parse(readFileSync(0, 'utf8')) as HookInput;
+  const { hook_event_name: event, session_id: session = 'unknown', cwd = process.cwd() } = input;
+  if (process.env.MEMORY_PLUGIN_OFF === '1') return null;
+  const command = event === 'UserPromptSubmit' ? commandIn(input.prompt ?? '') : null;
+  if (command === null && isOff(folder)) return null;
+  const store = new Store(folder);
+  try {
+    const project = findProject(cwd);
+    if (command !== null) {
+      log({ event, session, command: command.split(/\s/)[0] || 'list' });
+      return { decision: 'block', reason: runCommand(command, store, project, folder, session), hookSpecificOutput: { hookEventName: event, suppressOriginalPrompt: true } };
+    }
+    const turn = store.turn(session);
+    if (event === 'UserPromptSubmit') {
+      const prompt = input.prompt ?? '';
+      const notes = pick(prompt, store.live(project.id), turn.shown);
+      const asked = lesson(prompt);
+      store.setTurn(session, { asked, shown: [...turn.shown, ...notes.map((note) => note.id)] });
+      const parts = [...(notes.length > 0 ? [render(notes, project)] : []), ...(asked === null ? [] : [REQUEST])];
+      const text = parts.join('\n\n');
+      log({ event, session, shown: notes.map((note) => note.id), asked: asked !== null, chars: text.length });
+      return text ? { hookSpecificOutput: { hookEventName: event, additionalContext: text } } : null;
+    }
+    if (event === 'Stop' && turn.asked !== null) {
+      const results = memoryLines(input.last_assistant_message ?? '').map((written) => save(store, project, session, turn.asked!, written));
+      const saved = results.flatMap((r) => ('id' in r ? [r] : []));
+      store.setTurn(session, { asked: null, shown: [...turn.shown, ...saved.map((r) => r.id)] });
+      log({ event, session, saved: saved.map((r) => r.id), replaced: saved.flatMap((r) => r.replaced), refused: results.length - saved.length });
+      if (results.length === 0) return null;
+      const say = results.map((r) =>
+        'id' in r
+          ? `saved note #${r.id}${r.replaced.length > 0 ? ` (replaces #${r.replaced.join(', #')})` : ''}. Remove it with /memory:notes forget ${r.id}`
+          : `not saved: ${r.refused}`,
+      );
+      return { systemMessage: `memory: ${say.join('; ')}` };
+    }
+    return null;
+  } finally {
+    store.close();
+  }
+}
+
+process.removeAllListeners('warning'); // node:sqlite prints an "experimental" warning
+process.on('warning', () => {});
+try {
+  const output = await main();
+  if (output) process.stdout.write(JSON.stringify(output));
+} catch (error) {
+  log({ error: error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 300) : 'unknown', node: process.version });
+}
+process.exitCode = 0;

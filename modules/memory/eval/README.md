@@ -1,0 +1,27 @@
+# How we measure
+
+**Target, fixed before the first measured run:** repeated mistakes cut by at least half compared with Claude Code's built-in
+memory, at no more than 5% extra cost on tasks that need no memory.
+
+- 8 tasks for development (`tasks/`), 4 for the final exam (`exam/`). Tasks, checks and target do not change after the first run.
+- A *repeated mistake* is a failed hidden check on a task of kind `needs` or `changed`: 6 of the 8 tasks.
+- Built-in memory is **on for every side**. The module is tested on top of it, as a user would have it.
+- The project is put back to its first state before each chat, so the code itself gives no hint of the earlier correction.
+- Each task run has its own empty folder and its own empty Claude settings. No personal skills, plugins or email.
+- One *run* is one chat (one `claude` process). At most 40 per round.
+- Rounds of the same version are counted together. We call a difference real only if Fisher's exact test gives p < 0.05. Otherwise: "no clear difference".
+- Cost on tasks without memory jumps around by itself more than 5%. So we report the measured mean **and** the number of tokens the
+  plugin added, which its log records exactly.
+
+Known limits: small projects, one language, corrections in clear English, a note is reused after minutes and not weeks, and the same person wrote the tasks and the module.
+
+```bash
+node eval/run.ts --round r1 --arms builtin,module --dry   # how many chats
+node eval/run.ts --round r1 --arms builtin,module
+node eval/report.ts r1
+```
+
+`arms/oneline` is approach A from DESIGN.md. It must lose clearly, or we ship it instead.
+
+**hippo-memory is not measured.** It works through its own hooks, and the project rules say never to run the hooks or installers of the
+downloaded repositories here. Without its hooks it would not be a fair test.

@@ -1,0 +1,10 @@
+{
+  "name": "memory",
+  "purpose": "Remembers the user's corrections, decisions and project facts between chats, and shows them only when they matter.",
+  "use_when": ["the user corrects how work is done in this project", "the user states a lasting decision or fact", "a new request touches a saved note"],
+  "do_not_use_when": ["the request is a one-off", "the code or CLAUDE.md already says it", "the text is a secret"],
+  "tools": [],
+  "commands": ["/memory:notes"],
+  "hooks": ["UserPromptSubmit", "Stop"],
+  "always_on_tokens": 0
+}
