@@ -2,11 +2,11 @@
 
 **Blocked:** pushing to GitHub is refused (403, the Claude GitHub App has no write access). Commits exist only in the session and in the backup bundle sent in chat. No pull request yet.
 
-**Done:** comparison, design, first version, 12 locked tasks, runner, rounds 1 and 2 (`ITERATIONS.md`).
+**Done:** comparison, design, first version, 12 locked tasks, runner, rounds 1 to 5 (`ITERATIONS.md`). Round 6 started with the round 5 brief plus a narrower "tiny fix".
 
-**Best result so far:** round 2, module 13/15 finished against plain 8/15, cost +24%. Not a clear difference yet (p = 0.11). Cost target (+10%) missed.
+**Best result so far:** round 4 finished 15/16 (plain 6/8) but cost about +17%. Round 5 cost only +2% but finished 12/16 (plain 11/16). No single version has met both targets yet.
 
-**Next:** round 3 tests `webcheck --run`. After it: does the gate earn its place? In rounds 1 and 2 it helped once in 10 times.
+**Next:** read round 6. If one version holds both targets, freeze it, repeat it, then do the exam (4 tasks, Sonnet, once).
 
 **Open problems**
 - The gate has not yet caught a real fake finish, because Claude never faked one in the tasks.
@@ -16,4 +16,4 @@
 **Continue with**
 
     cd modules/plan-check && ./scripts/fetch-sources.sh && npm install && npm test
-    cd eval && node run.mjs --round r3 --arms plain:1,module:2 --jobs 3 && node report.mjs r3
+    cd eval && node run.mjs --round r6 --arms plain:2,module:3 --jobs 4 && node report.mjs r6

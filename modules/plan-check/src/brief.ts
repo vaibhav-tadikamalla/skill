@@ -18,7 +18,7 @@ export function hasPages(dir: string, depth = 2): boolean {
 export function brief(webcheckPath: string, web: boolean): string {
   return [
     'plan-check:',
-    '- Tiny fix (a few lines, nothing to decide): edit, then answer. No plan, no test run; skip the rest of this list.',
+    '- Tiny fix (a typo, a text, one value): edit, then answer. No plan, no test run; skip the rest of this list.',
     '- Otherwise read the project\'s docs and rules first. Then note in 2-5 short lines what must be true at the end, including edge cases and every other place the change touches.',
     '- If a fact only the user can know is missing and a wrong guess would matter, stop before editing and ask: at most 3 questions, each with a suggested default. Do not build a placeholder instead.',
     '- Bug: find the cause before fixing, then read the other code that uses the same part and look for the same fault there.',
