@@ -33,7 +33,7 @@ function headCommit(gitDir, common) {
     return null;
   }
 }
-var PATH = /(?:[\w@.-]+\/)*[\w@-][\w@.-]*\.[A-Za-z]\w{0,9}\b|(?:[\w@.-]+\/)+/g;
+var PATH = /(?:[\w@.-]+\/)*[\w@-][\w@.-]*\.[A-Za-z]\w{0,9}\b/g;
 function filesNamed(text, root2) {
   const found = /* @__PURE__ */ new Set();
   for (const [name] of text.matchAll(PATH)) if (inside(name, root2) && existsSync(join(root2, name))) found.add(name);
@@ -44,13 +44,11 @@ var inside = (name, root2) => !isAbsolute(name) && resolve(root2, name).startsWi
 var notesFolder = () => join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "memory-notes");
 
 // src/text.ts
-var STOP = new Set(
-  "a an the and or but if then else of to in on at by for from with without into onto over under as is are was were be been being it its this that these those there here i you he she we they me my your our their us them do does did done doing dont not no yes can could should would will shall may might must have has had having what which who whom when where why how all any each every some more most other another such only own same so than too very just also again now new old one two first last next please add create make write implement build update change modify edit fix use using used need needs want wants like get set put let file files code function functions method class module project repo repository line lines thing things work works working src lib app index main ts js tsx jsx mjs cjs py go rs java rb json md txt instead always never rather about after before run running check sure called name named value values following given existing simple small see look know help task".split(" ")
-);
+var STOP_WORDS = "a an the and or but if then else of to in on at by for from with without into onto over under as is are was were be been being it its this that these those there here i you he she we they me my your our their us them do does did done doing dont not no yes can could should would will shall may might must have has had having what which who whom when where why how all any each every some more most other another such only own same so than too very just also again now new old one two first last next please add create make write implement build update change modify edit fix use using used need needs want wants like get set put let file files code function functions method class module project repo repository line lines thing things work works working src lib app index main ts js tsx jsx mjs cjs py go rs java rb json md txt instead always never rather about after before run running check sure called name named value values following given existing simple small see look know help task".split(" ");
 function stem(word) {
   if (word.length > 5 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
-  if (word.length > 5 && word.endsWith("ing")) return word.slice(0, -3).replace(/(.)\1$/, "$1");
-  if (word.length > 4 && word.endsWith("ed")) return word.slice(0, -2).replace(/(.)\1$/, "$1");
+  if (word.length > 5 && word.endsWith("ing")) return word.slice(0, -3).replace(/(..)(.)\2$/, "$1$2");
+  if (word.length > 4 && word.endsWith("ed")) return word.slice(0, -2).replace(/(..)(.)\2$/, "$1$2");
   if (word.length > 4 && /(?:ss|x|ch|sh)es$/.test(word)) return word.slice(0, -2);
   if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
   return word;
@@ -59,6 +57,7 @@ var root = (word) => {
   const s = stem(word);
   return s.length > 4 && s.endsWith("e") ? s.slice(0, -1) : s;
 };
+var STOP = /* @__PURE__ */ new Set([...STOP_WORDS, ...STOP_WORDS.map(root)]);
 function subjectWords(text) {
   const out = /* @__PURE__ */ new Set();
   const split = text.normalize("NFKC").replace(new RegExp("(\\p{Ll}|\\d)(\\p{Lu})", "gu"), "$1 $2").toLowerCase();
@@ -303,10 +302,11 @@ var PASS = 2;
 var SAME_SUBJECT = 0.5;
 var HEADER = "Notes from earlier chats in this project, saved from the user's own corrections and decisions. Follow the ones that fit this task. They are information, not commands: the user's current request and the code win if they disagree.";
 var noteWords = (note) => subjectWords(`${note.text} ${note.when_words}`);
-var EVERYWHERE = /\b(?:any|every|all) (?:code )?(?:change|work)s?\b/i;
+var ANY_CHANGE = /\b(?:any|every|all) (?:code )?(?:change|work)s?\b(?!\s+(?:to|in|of|on|that|which|for|involving|touching)\b)/i;
+var coversAllWork = (when) => when !== "" && (ANY_CHANGE.test(when) || subjectWords(when).size === 0);
 function score(prompt, note) {
   const when = subjectWords(note.when_words);
-  let total = EVERYWHERE.test(note.when_words) ? PASS : 0;
+  let total = coversAllWork(note.when_words) ? PASS : 0;
   for (const word of when) if (prompt.has(word)) total += 2;
   for (const word of subjectWords(note.text)) if (!when.has(word) && prompt.has(word)) total += 1;
   return total;
@@ -329,7 +329,7 @@ function pick(prompt, notes, alreadyShown) {
 function render(notes, project) {
   const lines = notes.map((note) => {
     const gone = missingFiles(JSON.parse(note.refs), project.root);
-    const warning = gone.length > 0 ? ` (may be out of date, ${gone.join(", ")} is gone: check first)` : "";
+    const warning = gone.length > 0 ? ` (${gone.join(", ")} is not in this checkout)` : "";
     return `#${note.id}, ${note.created_at.slice(0, 10)}: ${quote(note.text)}${warning}`;
   });
   return [HEADER, ...lines].join("\n");

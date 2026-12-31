@@ -74,6 +74,13 @@ test('a rule for all work is shown whatever the request says', () => {
   assert.match(ask('discount per invoice', 's4'), /cents[\s\S]*changes\//);
 });
 
+test('a scope without a subject covers all work, a scope with one does not', () => {
+  teach('Memory: Write a changes file for all edits. | when: adding or changing any function in src/ files');
+  assert.match(ask('Rename the login button', 's2'), /changes file/);
+  teach('Memory: The server lives at host v3. | when: any change to server addresses');
+  assert.doesNotMatch(ask('Rename the login button', 's3'), /host v3/);
+});
+
 test('a note is shown once per chat', () => {
   teach(MONEY);
   assert.match(ask('discount per invoice', 's2'), /#1/);
@@ -119,9 +126,9 @@ test('a note that names a deleted file carries a warning', () => {
   mkdirSync(join(repo, 'src'));
   writeFileSync(join(repo, 'src/money.ts'), '');
   teach('Memory: Format prices with src/money.ts. | when: price, format, currency');
-  assert.doesNotMatch(ask('format the price', 's2'), /out of date/);
+  assert.doesNotMatch(ask('format the price', 's2'), /not in this checkout/);
   rmSync(join(repo, 'src/money.ts'));
-  assert.match(ask('format the price', 's3'), /out of date, src\/money\.ts is gone/);
+  assert.match(ask('format the price', 's3'), /src\/money\.ts is not in this checkout/);
 });
 
 test('secrets and personal data never reach the disk', () => {

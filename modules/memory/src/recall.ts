@@ -15,13 +15,17 @@ const HEADER =
 export const noteWords = (note: Pick<Note, 'text' | 'when_words'>): Set<string> =>
   subjectWords(`${note.text} ${note.when_words}`);
 
-const EVERYWHERE = /\b(?:any|every|all) (?:code )?(?:change|work)s?\b/i;
+// "any change", but not "any change to the API".
+const ANY_CHANGE = /\b(?:any|every|all) (?:code )?(?:change|work)s?\b(?!\s+(?:to|in|of|on|that|which|for|involving|touching)\b)/i;
+
+/** The writer said the rule covers all work, or named no subject at all, like "adding or changing any function". */
+const coversAllWork = (when: string): boolean => when !== '' && (ANY_CHANGE.test(when) || subjectWords(when).size === 0);
 
 /** A "when" word counts 2 and any other word 1, so one clear hint or two ordinary words let a note in. */
 function score(prompt: ReadonlySet<string>, note: Note): number {
   const when = subjectWords(note.when_words);
-  // The writer said it covers all work. It just passes, so a note about the very subject still comes first.
-  let total = EVERYWHERE.test(note.when_words) ? PASS : 0;
+  // A rule for all work just passes, so a note about the very subject still comes first.
+  let total = coversAllWork(note.when_words) ? PASS : 0;
   for (const word of when) if (prompt.has(word)) total += 2;
   for (const word of subjectWords(note.text)) if (!when.has(word) && prompt.has(word)) total += 1;
   return total;
@@ -51,7 +55,8 @@ export function pick(prompt: string, notes: readonly Note[], alreadyShown: reado
 export function render(notes: readonly Note[], project: Project): string {
   const lines = notes.map((note) => {
     const gone = missingFiles(JSON.parse(note.refs), project.root);
-    const warning = gone.length > 0 ? ` (may be out of date, ${gone.join(', ')} is gone: check first)` : '';
+    // Only a fact, no advice: the file may simply be on another branch, and most rules outlive the file they mention.
+    const warning = gone.length > 0 ? ` (${gone.join(', ')} is not in this checkout)` : '';
     return `#${note.id}, ${note.created_at.slice(0, 10)}: ${quote(note.text)}${warning}`;
   });
   return [HEADER, ...lines].join('\n');

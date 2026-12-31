@@ -41,9 +41,9 @@ function headCommit(gitDir: string, common: string): string | null {
   }
 }
 
-const PATH = /(?:[\w@.-]+\/)*[\w@-][\w@.-]*\.[A-Za-z]\w{0,9}\b|(?:[\w@.-]+\/)+/g;
+const PATH = /(?:[\w@.-]+\/)*[\w@-][\w@.-]*\.[A-Za-z]\w{0,9}\b/g;
 
-/** The files and folders a text names that exist now. */
+/** The files a text names that exist now. Folders are left out: they come and go. */
 export function filesNamed(text: string, root: string): string[] {
   const found = new Set<string>();
   for (const [name] of text.matchAll(PATH)) if (inside(name, root) && existsSync(join(root, name))) found.add(name);

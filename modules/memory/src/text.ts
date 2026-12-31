@@ -1,6 +1,5 @@
 // Words that appear in almost any coding request, so sharing one says nothing about the subject.
-const STOP = new Set(
-  (
+const STOP_WORDS = (
     'a an the and or but if then else of to in on at by for from with without into onto over under as is are was were be been being ' +
     'it its this that these those there here i you he she we they me my your our their us them do does did done doing dont not no yes ' +
     'can could should would will shall may might must have has had having what which who whom when where why how all any each every ' +
@@ -9,13 +8,12 @@ const STOP = new Set(
     'file files code function functions method class module project repo repository line lines thing things work works working ' +
     'src lib app index main ts js tsx jsx mjs cjs py go rs java rb json md txt instead always never rather about after before ' +
     'run running check sure called name named value values following given existing simple small see look know help task'
-  ).split(' '),
-);
+).split(' ');
 
 function stem(word: string): string {
   if (word.length > 5 && word.endsWith('ies')) return `${word.slice(0, -3)}y`;
-  if (word.length > 5 && word.endsWith('ing')) return word.slice(0, -3).replace(/(.)\1$/, '$1');
-  if (word.length > 4 && word.endsWith('ed')) return word.slice(0, -2).replace(/(.)\1$/, '$1');
+  if (word.length > 5 && word.endsWith('ing')) return word.slice(0, -3).replace(/(..)(.)\2$/, '$1$2');
+  if (word.length > 4 && word.endsWith('ed')) return word.slice(0, -2).replace(/(..)(.)\2$/, '$1$2');
   if (word.length > 4 && /(?:ss|x|ch|sh)es$/.test(word)) return word.slice(0, -2);
   if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
   return word;
@@ -25,6 +23,9 @@ const root = (word: string): string => {
   const s = stem(word);
   return s.length > 4 && s.endsWith('e') ? s.slice(0, -1) : s;
 };
+
+// "changing" and "change" are the same empty word, so the list is compared after stemming too.
+const STOP = new Set([...STOP_WORDS, ...STOP_WORDS.map(root)]);
 
 /** The words that carry the subject: split at camelCase and punctuation, lower case, simple stems. */
 export function subjectWords(text: string): Set<string> {
