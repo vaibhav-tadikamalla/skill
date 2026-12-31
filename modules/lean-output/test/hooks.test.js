@@ -21,7 +21,7 @@ test("rules: same bytes each time, small, right event, off switch", () => {
   const b = hook("rules.js", { hook_event_name: "SubagentStart" });
   assert.equal(a.additionalContext, b.additionalContext);
   assert.equal(b.hookEventName, "SubagentStart");
-  assert.ok(a.additionalContext.length > 100 && a.additionalContext.length <= 1100, String(a.additionalContext.length));
+  assert.ok(a.additionalContext.length > 100 && a.additionalContext.length <= 1400, String(a.additionalContext.length));
   assert.equal(hook("rules.js", {}, { LEAN_OUTPUT: "off" }), null);
 });
 

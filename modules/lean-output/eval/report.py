@@ -4,7 +4,10 @@ from collections import defaultdict
 from pathlib import Path
 here = Path(__file__).resolve().parent; args = sys.argv[1:]; model = None
 if "--model" in args: i = args.index("--model"); model = args[i + 1]; del args[i:i + 2]
-rows = [json.loads(l) for a in args for l in open(here / "results" / f"{a}.jsonl")]
+def rows_of(a):  # "r1:plain" takes one arm of a round, so baselines can be pooled
+    name, _, arm = a.partition(":")
+    return [r for r in map(json.loads, open(here / "results" / f"{name}.jsonl")) if not arm or r["arm"] == arm]
+rows = [r for a in args for r in rows_of(a)]
 rows = [r for r in rows if r["cost"] is not None and (not model or r["model"] == model)]
 by = defaultdict(lambda: defaultdict(list))
 for r in rows: by[r["arm"]][r["task"]].append(r)
