@@ -12,11 +12,9 @@ Updated 2026-12-31, after milestone 1.
   - Haiku, new project: module 0/12, one sentence 6/12 (rounds 6 and 7). Built-in memory 12/12 (rounds 1 and 4).
 - **Extra cost without need for memory (Haiku, round 12):** +1.6%, range -2.4% to +5.8%.
 - **Exam 1:** used once, see above. **Exam 2:** written before the next change, not opened.
-- **Now:** round 21 (Haiku, 20 notes, three sides, 39 chats) judges the new list of all notes. Then hippo (at most 20 chats), freeze, exam 2.
+- **Now:** module frozen at 52a654a. Exam 2 is running: Sonnet, 20 notes, 2 repeats, 48 chats. To resume the missing runs: `node eval/run.ts --round e2 --exam 2 --arms builtin,module --model sonnet --crowd --reps 1`, then the same with `--reps 2`.
 - **Why the list:** word search is the weak point. Four of the module's 7 mistakes in Haiku rounds with 20 notes were notes saved and never shown, and the exam miss is the same.
 - **Open problems:**
-  - GitHub refuses the push: the Claude GitHub App needs access to this repository. Work is only in this session and in the backup file sent to the user.
-  - hippo-memory is not measured, see `eval/README.md`.
   - The `money` check refuses a right rounding rule applied to the discount. It stays as it is and hits every side.
   - The short reminder for later corrections was never sent in any measured chat: not tested.
 
