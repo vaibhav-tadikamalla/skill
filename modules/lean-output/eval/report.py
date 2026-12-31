@@ -27,5 +27,5 @@ for a in arms:
     d = diff(lambda R: [r["cost"] for r in R])
     boot = sorted(diff(lambda R: [r["cost"] for r in random.choices(R, k=len(R))]) for _ in range(4000)); lo, hi = boot[200], boot[-201]
     few = min(len(x[t]) for x in (by[a], base) for t in T) < 2
-    print(f"\n{a} vs plain, same tasks: cost {d:+.1%}  90% interval [{lo:+.1%}, {hi:+.1%}]  cheaper on {sum(mean([r['cost'] for r in by[a][t]]) < mean([r['cost'] for r in base[t]]) for t in T)}/{len(T)} tasks  "
-          + ("no clear difference" if lo < 0 < hi else "clear" ) + ("  (some tasks have 1 run: interval too narrow)" if few else ""))
+    head = f"\n{a} vs plain, same tasks: cost {d:+.1%}  cheaper on {sum(mean([r['cost'] for r in by[a][t]]) < mean([r['cost'] for r in base[t]]) for t in T)}/{len(T)} tasks"
+    print(head + ("  (only 1 run on some tasks: no interval, treat as a hint)" if few else f"  90% interval [{lo:+.1%}, {hi:+.1%}]  " + ("no clear difference" if lo < 0 < hi else "clear")))

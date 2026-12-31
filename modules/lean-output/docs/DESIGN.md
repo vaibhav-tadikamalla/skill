@@ -26,7 +26,7 @@ C is the reserve approach if A and B fail.
 ## Parts
 
 1. `hooks/session-start` prints `rules.md`. Same bytes every time: no dates, paths or state, so caching is safe.
-   Also used for SubagentStart. A unit test fails if it grows over 1,000 characters.
+   Also used for SubagentStart. A unit test fails if it grows over 1,400 characters (first limit was 1,000).
 2. `hooks/post-bash` (PostToolUse, Bash only):
    - Does nothing if: output under 4,000 characters, interrupted, image, already saved by Claude Code, the command
      reads a file on purpose (`cat`, `sed`, `grep`, `git diff/show`...), or the saving is under 30% / 2,000 characters.
@@ -47,3 +47,11 @@ C is the reserve approach if A and B fail.
 - No network, no MCP tool, no dependency, no database. SQLite was considered: plain files need no tool to read back.
 - TypeScript in `src/`, compiled files in `dist/` are committed.
 - Command output is data: it is only copied, never interpreted, and never placed in the instructions channel.
+
+## Changed after measuring
+
+- The rules moved from "be brief" to a workflow with few requests (round 2). That is where the module's own saving comes from.
+- Added in round 6: `/lean-output:setup`, typed by the user. It writes `skillListingMaxDescChars: 150` to the user's settings,
+  which shortens Claude Code's own start-up skill list by about 1,900 tokens. It is opt-in because it is the user's file,
+  and it has a price: Claude sees shorter skill descriptions and may pick a skill by itself less often. Not tested.
+- The trimming hook is **unproven**: Claude already sends noisy output to a file, so the hook had nothing to do.
