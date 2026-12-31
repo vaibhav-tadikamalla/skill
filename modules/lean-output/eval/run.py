@@ -9,6 +9,7 @@ MODULE = here.parent
 WORK = Path.home() / "lean-eval"; WORK.mkdir(exist_ok=True)  # outside the repo
 # Every run gets its own empty /tmp (Linux, root), so parallel runs cannot read each other's logs.
 PRIVATE_TMP = ["unshare", "-m", "sh", "-c", 'mount -t tmpfs tmpfs /tmp && exec "$@"', "sh"]
+SETTING = '{"skillListingMaxDescChars":150}'  # what the opt-in setup writes
 KEEP_ENV = ("HOME", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE")
 
 def locked_ok():
@@ -23,6 +24,8 @@ def arm_args(arm, tmp, plugin):
     """Returns (extra claude arguments, extra environment)."""
     if arm == "plain": return [], {}
     if arm == "lean": return ["--plugin-dir", str(plugin)], {}
+    if arm == "setting": return ["--settings", SETTING], {}
+    if arm == "lean+set": return ["--plugin-dir", str(plugin), "--settings", SETTING], {}
     if arm == "rules": return ["--plugin-dir", str(plugin)], {"LEAN_OUTPUT": "rules"}
     if arm == "ponytail":  # its rule text through our own hook; its own scripts (map, status line) are not run
         d = tmp / "arm-ponytail"; (d / ".claude-plugin").mkdir(parents=True, exist_ok=True); (d / "hooks").mkdir(exist_ok=True)
