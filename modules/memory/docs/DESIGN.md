@@ -8,6 +8,21 @@ I tested Claude Code's own memory once (Haiku, one run). When the user said "for
 that. The gap to attack is the correction made **in the middle of work**, where nobody says "remember this". hippo's maker reports the same gap.
 Our own baseline must confirm it. If it does not, this module has no reason to exist.
 
+## What changed since this was written (milestone 1)
+
+The text below is the plan as it was. The code now differs, each time for a reason in `ITERATIONS.md`:
+
+- Claude is asked for notes once per chat, at the first follow-up message, not in each turn that looks like a correction. So in later follow-up turns a
+  file or web page could try to get a note saved. Protection there: Claude itself, the attack patterns, and the message that shows each saved note.
+- The scope is "any change" for rules about all work, else 10 to 15 single words.
+- Up to 5 notes: a new chat gets them all. Above that, word search decides.
+- A missing file is only stated. "May be out of date" made Claude skip a good rule.
+- `turns` holds `requested, source, shown, at`; `notes` has no `deleted_at`.
+
+**The four tests of B:** (1) halved on the development tasks with both models, not confirmed in the exam; (2) about +1.6%, the range reaches 5.8%;
+(3) A was worse on Haiku, equal or better in the small Sonnet exam, and not measured on Sonnet otherwise; (4) rare: shown notes are nearly always followed.
+A is not ruled out for Sonnet.
+
 ## Three approaches
 
 | | A. One sentence | B. Note line (chosen) | C. Memory server |

@@ -3,7 +3,8 @@
 Tell Claude once. When you correct it ("no, here we do it this way"), it writes one short note. In a later chat the note comes back,
 but only if your request is about the same thing. Otherwise nothing is loaded.
 
-**Status: in development.** See `docs/STATE.md` for results.
+**Status: in development.** It helps clearly on our own tasks with a small model. With a larger model the gain is smaller, and a separate exam did not
+confirm it. With more than 5 notes it sometimes fails to find the right one. Numbers: `docs/STATE.md`.
 
 ## Install
 
