@@ -46,7 +46,7 @@ Same idea, several builds: full-text search with a relaxed second try (c-mem, ba
 c-mem, mem0); session-start digest (all except mcp); frame stored text (hippo, basic).
 
 Cannot live together:
-- "Send a digest every session" (c-mem, basic, hippo pins) against "load nothing by default". We choose nothing.
+- "Send a digest every session" (c-mem, basic, hippo pins) against "load nothing by default". We chose nothing at first. After exam 1 we changed to a short list of all notes (see RESULT.md).
 - "A model writes notes in the background" (c-mem, mem0) against "no extra model calls". We choose none.
 - "Memory strength fades with time" (hippo) against "a rule stays true until replaced". hippo's own test says fading made
   no measurable difference (its README, line 783). We drop fading.

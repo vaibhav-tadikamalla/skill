@@ -23,5 +23,8 @@ node eval/report.ts r1
 
 `arms/oneline` is approach A from DESIGN.md. It must lose clearly, or we ship it instead.
 
-**hippo-memory is not measured.** It works through its own hooks, and the project rules say never to run the hooks or installers of the
-downloaded repositories here. Without its hooks it would not be a fair test.
+**hippo-memory** was measured once (round 22), after the user allowed its hooks for this. It ran in a closed room: `arms/hippo.ts` says how. The build and the
+download were deleted afterwards. Limits: one run per task, compiled from source, no embeddings, scripted chats.
+
+`exam/` and `exam2/` were each opened once and are used up. `recount.ts` counts again from the raw logs. Rows go to `runs/` (not in git) while a round
+runs, and to `results/` when nothing is missing. The same command again runs only what is missing.

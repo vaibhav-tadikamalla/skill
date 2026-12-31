@@ -1,10 +1,10 @@
 # memory
 
-Tell Claude once. When you correct it ("no, here we do it this way"), it writes one short note. In a later chat the note comes back,
-but only if your request is about the same thing. Otherwise nothing is loaded.
+Tell Claude once. When you correct it ("no, here we do it this way"), it writes one short note. Each new chat in this project gets the list of your notes.
+A project without notes gets nothing extra.
 
-**Status: in development.** It helps clearly on our own tasks with a small model. With a larger model the gain is smaller, and a separate exam did not
-confirm it. With more than 5 notes it sometimes fails to find the right one. Numbers: `docs/STATE.md`.
+**Status: optional.** It helps clearly with a small model. With a larger model, Claude Code's own memory already keeps most corrections; the gain there is
+mainly facts that change. One exam was lost, the second points to the module but is not clear. Numbers: `docs/RESULT.md`.
 
 ## Install
 
@@ -33,6 +33,8 @@ These commands never reach the model, so they cost nothing. Claude Code prints "
 
 ## Good to know
 
+- The list costs about 35 tokens per note and stops at about 30 notes. Then the older notes that share few words with your request are left out, and
+  `/memory:notes` tells you how many. Forget what you no longer need.
 - Your notes are in `~/.claude/memory-notes/memory.db`, on your computer only. Removing the plugin keeps them. Delete that folder to remove everything.
 - Keys, tokens, passwords, emails and +country phone numbers are cut out before saving. No filter is perfect: do not paste secrets.
 - It never stops your work. If something fails, it does nothing and writes a line to `~/.claude/memory-notes/log.jsonl`.

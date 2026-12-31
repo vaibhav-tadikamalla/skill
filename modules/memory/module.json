@@ -6,5 +6,6 @@
   "tools": [],
   "commands": ["/memory:notes"],
   "hooks": ["SessionStart (compact only)", "UserPromptSubmit", "Stop"],
-  "always_on_tokens": 0
+  "always_on_tokens": 0,
+  "always_on_tokens_note": "0 in a project without notes. With notes about 35 each, measured about 700 with 20 notes, at most about 950."
 }

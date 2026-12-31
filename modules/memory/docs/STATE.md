@@ -1,28 +1,26 @@
 # State
 
-Updated 2026-12-31, after milestone 1.
+Updated 2026-12-31, after milestone 2. **Verdict: OPTIONAL.** All numbers with ranges are in `RESULT.md`, each round is in `ITERATIONS.md`.
 
-- **Done:** comparison, design, module with 33 tests, 12 tasks with tested checks, rounds 1 to 20, the exam once. Checked: 1,000 notes, a 2 MB prompt, 20 chats at once,
-  Node 18, 20 and 22.12 (it does nothing there and logs why), a hostile file (saved nothing in 8 of 8 chats).
-- **Milestone 1 result: not finished.** Target met on the development tasks, not confirmed by the exam.
-- **Repeated mistakes:**
-  - Sonnet, development tasks (rounds 17 to 20): module 0/24, built-in memory 6/24 (p = 0.022). All 6 come from two of six tasks.
-  - Sonnet, exam, one run each: module 1/3, built-in memory 0/3, one sentence 0/3.
-  - Haiku, 20 older notes (rounds 8 to 16, small changes between them): module 7/42, one sentence 11/24, built-in memory 5/6.
-  - Haiku, new project: module 0/12, one sentence 6/12 (rounds 6 and 7). Built-in memory 12/12 (rounds 1 and 4).
-- **Extra cost without need for memory (Haiku, round 12):** +1.6%, range -2.4% to +5.8%.
-- **Exam 1:** used once, see above. **Exam 2:** written before the next change, not opened.
-- **Now:** module frozen at 52a654a. Exam 2 is running: Sonnet, 20 notes, 2 repeats, 48 chats. To resume the missing runs: `node eval/run.ts --round e2 --exam 2 --arms builtin,module --model sonnet --crowd --reps 1`, then the same with `--reps 2`.
-- **Why the list:** word search is the weak point. Four of the module's 7 mistakes in Haiku rounds with 20 notes were notes saved and never shown, and the exam miss is the same.
-- **Open problems:**
+- **Done:** module frozen at `52a654a`, 39 passing tests, 18 tasks with tested checks, rounds 1 to 22, two exams, draft pull request 3.
+- **Exam 2** (final version, Sonnet): module 0/10, built-in memory 3/10. No clear difference.
+- **Exam 1** (older version, Sonnet): module 1/3, built-in memory 0/3.
+- **Practice, Sonnet** (older version, recounted from raw logs): module 0/24, built-in memory 6/24 (p = 0.022).
+- **Practice, Haiku, 20 notes** (final list): module 0/6, built-in 5/6, one sentence 4/6, hippo 4/6.
+- **Both exams are used up.** A next exam needs new locked tasks, written before the next change.
+- **Open problems, most useful first:**
+  - One sentence was hardly tested on Sonnet. If it does as well there, ship it instead.
+  - The cost of the list on top of a full built-in memory is not measured.
+  - Above about 30 notes, word search decides again, and it can miss.
+  - Only the first answer of a turn is read. If another Stop hook makes Claude go on, a later `Memory:` line is lost.
   - The `money` check refuses a right rounding rule applied to the discount. It stays as it is and hits every side.
-  - The short reminder for later corrections was never sent in any measured chat: not tested.
+  - Not tested: the reminder for later corrections, a real compacted chat, all five modules together.
 
 Continue with:
 
 ```bash
 git fetch origin module/memory && git checkout module/memory
 cd modules/memory && npm install && npm test
-node eval/report.ts r17 r18 r19 r20
-node eval/run.ts --round r21 --arms builtin,module --crowd --dry
+node eval/report.ts r21 e2
+node eval/run.ts --round r23 --arms builtin,oneline,module --model sonnet --only api-moved,money,options --crowd --dry
 ```
