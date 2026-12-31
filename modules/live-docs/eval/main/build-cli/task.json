@@ -1,0 +1,9 @@
+{
+  "id": "build-cli",
+  "ecosystem": "js",
+  "library": "commander",
+  "group": "changed",
+  "trap": "silent",
+  "target": "src/cli.ts",
+  "prompt": "Write `readOptions(argv)` in src/cli.ts with commander for our image build tool. argv holds only what the user typed, for example [\"api\", \"--tag\", \"v2\"]. The usage is `build <service>` with --tag <tag> (latest if not given), --push, and --cache / --no-cache to say whether the layer cache is used; normally it is. Return { service, tag, push, cache }, where push and cache are booleans. We run the TypeScript files directly with node (v22), there is no build step."
+}

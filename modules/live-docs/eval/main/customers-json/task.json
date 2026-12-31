@@ -1,0 +1,9 @@
+{
+  "id": "customers-json",
+  "ecosystem": "py",
+  "library": "pandas",
+  "group": "changed",
+  "trap": "silent",
+  "target": "export.py",
+  "prompt": "Write `customers_json(csv_path)` in export.py. It reads a customer file like data/customers.csv with pandas and returns a JSON string for our web app: a list with one object per customer, with the same field names as the CSV plus a field `label`, which is \"name (city)\" or just the name when we have no city. Use the project's virtual environment in .venv."
+}

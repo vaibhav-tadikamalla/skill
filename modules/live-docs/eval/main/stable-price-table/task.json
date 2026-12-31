@@ -1,0 +1,9 @@
+{
+  "id": "stable-price-table",
+  "ecosystem": "py",
+  "library": "tabulate",
+  "group": "stable",
+  "trap": "none",
+  "target": "table.py",
+  "prompt": "Write `price_table(products)` in table.py with tabulate. products is a list of dicts like {\"name\": \"Pen\", \"price\": 1.5, \"stock\": 40}. Return a GitHub markdown table with the columns Name, Price and Stock, cheapest first, with prices shown with 2 decimals. Use the project's virtual environment in .venv."
+}

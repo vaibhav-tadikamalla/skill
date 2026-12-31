@@ -1,0 +1,11 @@
+# Upload limits per plan, in bytes
+plans:
+  free:
+    max_upload: 5_000_000
+    seats: 1
+  team:
+    max_upload: 50_000_000
+    seats: 10
+  business:
+    max_upload: 2_000_000_000
+    seats: 250

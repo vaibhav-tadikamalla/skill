@@ -7,7 +7,34 @@
 - Total cost: at most **5% more** than plain. Stable libraries: **no extra cost**.
 - It counts only if it holds over repeated rounds. If the difference could be luck (Fisher exact p > 0.05), write "no clear difference".
 
-## Tasks
+## Main test (`main/`, added after round 1, frozen before its first run)
+Round 1 below hit the ceiling: plain Claude Code passed every task, partly because the prompts named the tricky case. This set asks
+the way a developer would and never names it. **The target above is unchanged**, and round 1 stays in every report.
+
+| Task | Library | Group | The change that matters | Covered by our notes? |
+|---|---|---|---|---|
+| order-summary | polars 2.2 | changed | explode() drops rows with an empty list | yes |
+| customers-json | pandas 3.1 | changed | missing text stays nan, so the JSON has NaN | yes |
+| compose-services | js-yaml 5.6 | changed | `<<` merges are not applied | yes |
+| price-import | bignumber.js 11.2 | changed | a bad number throws | yes |
+| build-cli | commander 15.1 | changed | --x with --no-x has no default | yes |
+| ticket-report | pandas 3.1 | changed | groupby() leaves out empty categories | **no** |
+| upload-limits | js-yaml 5.6 | changed | `5_000_000` stays text | **no** |
+| stable-build-order | networkx 3.7 | stable | - | - |
+| stable-price-table | tabulate 0.10 | stable | - | - |
+| stable-contact-csv | papaparse 5.7 | stable | - | - |
+
+- Chosen from the upgrade guides and spread over libraries. No model was run on them before they were committed.
+- Each check passes a right answer and fails a wrong one (`ref/oldstyle` for changed, `ref/wrong` for stable). For the 7 changed tasks the
+  old-style answer also passes the same check on the old library version, so the task itself is fair.
+- All 7 changed tasks touch a real change. So this measures "how often does Claude fall into these traps", not "how often does a trap
+  come up in daily work". Daily work has far fewer.
+- The files in the project do not always show the tricky case (for example no order without items). The hidden check does.
+
+Decision rule, set by the owner before the run: plain passes 90% or more on changed libraries: stop, OPTIONAL or DROP. Otherwise, if
+live-docs gains 10 points or more: confirm on Sonnet (at most 40 runs). Otherwise: one change, one last round of 40, then the verdict.
+
+## Round 1 tasks
 12 tasks, 10 libraries, Python and TypeScript. Development: `tasks/` (8). Final exam: `locked/` (4), run once at a milestone with `--exam`.
 
 | Task | Library | Group | Affected by a 2026 change? |

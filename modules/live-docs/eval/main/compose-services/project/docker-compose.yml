@@ -1,0 +1,19 @@
+x-base: &base
+  restart: unless-stopped
+  logging:
+    driver: json-file
+
+services:
+  web:
+    <<: *base
+    image: shop/web:2.4
+    ports:
+      - "8080:80"
+  worker:
+    <<: *base
+    image: shop/worker:2.4
+  db:
+    image: postgres:17
+    restart: always
+    ports:
+      - "5432:5432"

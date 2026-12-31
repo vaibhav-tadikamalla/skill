@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Usage:
-//   node eval/run.mjs validate                      check every task against its two reference answers (no model)
-//   node eval/run.mjs run --round r1 --arms plain,module --reps 2 [--model haiku] [--tasks a,b] [--exam] [--seed 1]
+//   node eval/run.mjs validate [--set main]         check every task against its two reference answers (no model)
+//   node eval/run.mjs run --round r2 --set main --arms plain,module --reps 2 [--batch 10] [--model haiku] [--tasks a,b] [--seed 1]
+//     --set: tasks (round 1), main (the main test), locked. Finished runs are skipped, so the same command continues a stopped round.
+//     Raw rows go to eval/runs/<round>.jsonl (gitignored) and are copied to eval/results/ when the round is complete.
 //     --noshell: Claude cannot run code (exploratory condition, not part of the target)   --affected: only tasks hit by a change
 //   node eval/run.mjs report --round r1
 import { spawnSync, spawn } from "node:child_process";
@@ -66,7 +68,7 @@ function claude(task, arm, cwd, model, logFile) {
 
 async function run() {
   const round = opt.round, model = opt.model ?? "haiku", reps = Number(opt.reps ?? 1), arms = opt.arms.split(",");
-  let tasks = load(opt.exam ? "locked" : "tasks");
+  let tasks = load(opt.set ?? (opt.exam ? "locked" : "tasks"));
   if (opt.affected) tasks = tasks.filter((t) => t.trap !== "none");
   if (opt.tasks) tasks = tasks.filter((t) => opt.tasks.split(",").includes(t.id));
   const jobs = [];
@@ -77,17 +79,30 @@ async function run() {
   for (let i = jobs.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [jobs[i], jobs[j]] = [jobs[j], jobs[i]]; }
   if (jobs.length > 40) throw new Error(`${jobs.length} runs is over the limit of 40 per round`);
   const logs = join(HERE, "runs", round); mkdirSync(logs, { recursive: true }); mkdirSync(join(HERE, "results"), { recursive: true });
-  const results = join(HERE, "results", `${round}.jsonl`);
-  console.log(`${jobs.length} runs, model ${model}`);
-  const queue = [...jobs];
+  const results = join(HERE, "runs", `${round}.jsonl`), final = join(HERE, "results", `${round}.jsonl`);
+  if (existsSync(final)) throw new Error(`round ${round} is already complete`);
+  const key = (task, arm, rep) => `${task} ${arm} ${rep}`;
+  const readRows = () => existsSync(results) ? readFileSync(results, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
+  const done = new Set(readRows().map((r) => key(r.task, r.arm, r.rep)));
+  const missing = jobs.filter((j) => !done.has(key(j.task.id, j.arm, j.rep)));
+  const queue = missing.slice(0, Number(opt.batch ?? 40));
+  console.log(`${jobs.length} runs in the round, ${done.size} done, ${queue.length} now, model ${model}`);
+  let limited = false;
   const worker = async () => {
-    for (let job; (job = queue.shift()); ) {
+    for (let job; !limited && (job = queue.shift()); ) {
       const { task, arm, rep } = job;
       const { root, cwd } = workspace(task);
       const events = await claude(task, arm, cwd, model, join(logs, `${task.id}.${arm}.${rep}.jsonl`));
       const res = events.findLast((e) => e.type === "result") ?? {};
       const init = events.find((e) => e.type === "system" && e.subtype === "init") ?? {};
       const hooks = events.filter((e) => e.subtype === "hook_response");
+      // A run that never got an answer from the model (usage limit, network) is not a result: stop and run it again later.
+      if (res.is_error && !(res.num_turns > 1) || !res.subtype) {
+        limited = true;
+        console.log(`STOPPED at ${task.id} ${arm} #${rep}: ${String(res.result ?? "no result").slice(0, 200)}`);
+        rmSync(root, { recursive: true, force: true });
+        continue;
+      }
       const c = check(task, cwd);
       const src = join(cwd, task.target);
       const row = { round, model: Object.keys(res.modelUsage ?? {}).join("+"), task: task.id, group: task.group, trap: task.trap, locked: task.locked, arm, rep, pass: c.pass, error: c.error,
@@ -101,6 +116,9 @@ async function run() {
     }
   };
   await Promise.all(Array.from({ length: Number(opt.jobs ?? 3) }, worker));
+  const n = readRows().length;
+  if (n === jobs.length) copyFileSync(results, final);
+  console.log(`${n} of ${jobs.length} runs saved${n === jobs.length ? ", round complete" : ""}`);
 }
 
 const wilson = (k, n) => { if (!n) return "-"; const z = 1.96, p = k / n, d = 1 + z * z / n, m = p + z * z / (2 * n), h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return `${Math.round(100 * (m - h) / d)}-${Math.round(100 * (m + h) / d)}%`; };
@@ -128,16 +146,26 @@ function report() {
   for (const t of [...new Set(rows.map((r) => r.task))].sort()) console.log(`  ${t.padEnd(24)} ${arms.map((a) => { const x = rows.filter((r) => r.task === t && r.arm === a); return `${a} ${x.filter((r) => r.pass).length}/${x.length}`; }).join("  ")}`);
 }
 
-function validate() {
+async function validate() {
   let bad = 0;
-  for (const task of [...load("tasks"), ...load("locked")]) for (const ref of ["good", "oldstyle"]) {
-    const { root, cwd } = workspace(task);
-    copyFileSync(join(task.dir, "ref", `${ref}.${task.target.split(".").pop()}`), join(cwd, task.target));
-    const c = check(task, cwd), want = ref === "good" || task.trap === "none";
-    if (c.pass !== want) bad++;
-    console.log(`${c.pass === want ? "ok " : "BAD"} ${task.id} ${ref}: ${c.pass ? "passes" : "fails: " + c.error}`);
-    rmSync(root, { recursive: true, force: true });
-  }
-  process.exit(bad ? 1 : 0);
+  const queue = (opt.set ? [opt.set] : ["tasks", "locked", "main"]).flatMap(load).flatMap((task) => ["good", "oldstyle", "wrong"].filter((r) => existsSync(join(task.dir, "ref", `${r}.${task.target.split(".").pop()}`))).map((ref) => ({ task, ref })));
+  const here = fileURLToPath(import.meta.url);
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let j; (j = queue.shift()); ) await new Promise((ok) => {
+      const p = spawn(process.execPath, [here, "validate-one", "--dir", j.task.dir, "--ref", j.ref], { stdio: ["ignore", "inherit", "inherit"] });
+      p.on("close", (code) => { if (code) bad++; ok(); });
+    });
+  }));
+  console.log(bad ? `${bad} wrong` : "all as expected");
+  process.exitCode = bad ? 1 : 0;
 }
-if (mode === "run") await run(); else if (mode === "report") report(); else if (mode === "validate") validate(); else console.log("modes: validate, run, report");
+function validateOne() {
+  const task = { dir: opt.dir, ...JSON.parse(readFileSync(join(opt.dir, "task.json"), "utf8")) };
+  const { root, cwd } = workspace(task);
+  copyFileSync(join(task.dir, "ref", `${opt.ref}.${task.target.split(".").pop()}`), join(cwd, task.target));
+  const c = check(task, cwd), want = opt.ref === "good" || (opt.ref === "oldstyle" && task.trap === "none");
+  rmSync(root, { recursive: true, force: true });
+  console.log(`${c.pass === want ? "ok " : "BAD"} ${task.id} ${opt.ref}: ${c.pass ? "passes" : "fails: " + c.error}`);
+  process.exitCode = c.pass === want ? 0 : 1;
+}
+if (mode === "run") await run(); else if (mode === "report") report(); else if (mode === "validate") await validate(); else if (mode === "validate-one") validateOne(); else console.log("modes: validate, run, report");

@@ -1,0 +1,9 @@
+{
+  "id": "order-summary",
+  "ecosystem": "py",
+  "library": "polars",
+  "group": "changed",
+  "trap": "silent",
+  "target": "report.py",
+  "prompt": "Write `order_summary(path)` in report.py for our daily sales report. The input is a file like data/orders.ndjson. We need one row per order with the columns order_id, customer, item_count and total (sum of quantity times price), sorted by order_id, as a polars DataFrame. Use the project's virtual environment in .venv."
+}
