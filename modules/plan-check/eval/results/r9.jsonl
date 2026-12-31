@@ -1,0 +1,1 @@
+{"round":"r9","model":"haiku","arm":"module","task":"receipt-typo","kind":"tiny","rep":0,"pass":true,"failed":[],"cost":0.00221784,"turns":4,"seconds":6,"tokens":{"in":8,"write":7630,"read":45054,"out":481},"replies":0,"used":{"brief":true,"gate":[],"webcheck":0,"skills":[]},"peeked":false,"session":"6fd53951-2cdc-470c-adda-e3b58def340e"}
