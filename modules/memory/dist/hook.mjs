@@ -55,7 +55,7 @@ function stem(word) {
 }
 var root = (word) => {
   const s = stem(word);
-  return s.length > 4 && s.endsWith("e") ? s.slice(0, -1) : s;
+  return s.length > 4 && s.endsWith("e") || s.length > 5 && s.endsWith("y") ? s.slice(0, -1) : s;
 };
 var STOP = /* @__PURE__ */ new Set([...STOP_WORDS, ...STOP_WORDS.map(root)]);
 function subjectWords(text) {

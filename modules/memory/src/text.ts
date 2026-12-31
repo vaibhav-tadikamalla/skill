@@ -18,10 +18,10 @@ function stem(word: string): string {
   if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
   return word;
 }
-// "price", "prices" and "pricing" must meet, so a final e is dropped after stemming.
+// "price", "prices" and "pricing" must meet, and "expiry" and "expires" too, so a final e or y is dropped after stemming.
 const root = (word: string): string => {
   const s = stem(word);
-  return s.length > 4 && s.endsWith('e') ? s.slice(0, -1) : s;
+  return (s.length > 4 && s.endsWith('e')) || (s.length > 5 && s.endsWith('y')) ? s.slice(0, -1) : s;
 };
 
 // "changing" and "change" are the same empty word, so the list is compared after stemming too.

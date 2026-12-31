@@ -256,3 +256,9 @@ test('words are compared by subject', () => {
   assert.deepEqual([...subjectWords('Add unitPrices to the pricing files')], ['unit', 'pric']);
   assert.equal(similarity(new Set(['a']), new Set()), 0);
 });
+
+test('different endings of one word meet', () => {
+  for (const [a, b] of [['expiry', 'expiresAt'], ['currency', 'currencies'], ['price', 'pricing']])
+    assert.ok([...subjectWords(a)].some((w) => subjectWords(b).has(w)), `${a} ${b}`);
+  assert.equal(similarity(subjectWords('party'), subjectWords('part')), 0);
+});
