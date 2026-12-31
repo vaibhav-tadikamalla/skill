@@ -17,3 +17,26 @@ Note on adding rounds together: rounds 1 to 6 total module 82/103 against plain 
 ## Confirmation, written before round 8
 
 The version is frozen at the commit that adds this text. Round 8 (plain 2, module 3 runs per task) and round 9 (the same) use it unchanged. **Only rounds 8 and 9 together count**, 32 plain and 48 module runs; rounds 1 to 7 do not, because they shaped the module. It passes if all of these hold: at least 10 points more finished, two-sided p below 0.05, cost at most +10%, tiny fix at most +5%. If it passes, the exam runs once. If not, I write that down and do not add runs until it passes.
+
+**Result: passed.** Rounds 8 and 9, no cut-off runs, nobody opened the hidden checks. Ranges are 95% (`node ranges.mjs r8 r9`).
+
+| | Plain | Module | Difference |
+|---|---|---|---|
+| Finished | 18/32 (56%, 39 to 72) | 42/48 (88%, 75 to 94) | +31 points (11 to 49), p = 0.003 |
+| Cost per task | $0.0065 | $0.0063 | -3% (-8 to +3) |
+| Tiny fix cost | $0.0021 | $0.0021 | -3% (-6 to +1) |
+
+| Task | Plain | Module |
+|---|---|---|
+| report-leak | 0/4 | 6/6 |
+| late-fee | 1/4 | 6/6 |
+| split-bill | 0/4 | 4/6 |
+| shop-page | 3/4 | 6/6 |
+| contacts-csv, receipt-typo, renewal-dates | 12/12 | 18/18 |
+| discount-codes | 2/4 | 2/6 |
+
+**Where the gain comes from:** three tasks. Without the best one it is +21 points, without the best two +13, without the best three +2. The module was shaped on these same eight tasks, so the gain on other work may be smaller. If other tasks had been drawn, the range would be +1 to +63 points.
+
+## Exam, written before opening it
+
+4 locked tasks, Sonnet, one sitting, each task once per side (8 runs), same frozen version. Reported whatever it says. With 4 runs per side it cannot prove a difference; it can only show a surprise.
