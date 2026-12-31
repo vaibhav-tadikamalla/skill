@@ -1,0 +1,1 @@
+{"round":"r3","task":"find-hono","kind":"find","arm":"hint","rep":1,"model":"haiku","pass":true,"pass_fixed":true,"cost":0.0026832900000000005,"turns":3,"ms":4253,"setup_ms":0,"input":6,"cache_write":8787,"cache_read":49779,"output":855,"used":true}
