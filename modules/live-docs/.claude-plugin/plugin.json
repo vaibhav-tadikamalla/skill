@@ -1,0 +1,9 @@
+{
+  "name": "live-docs",
+  "displayName": "Live docs",
+  "version": "0.1.0",
+  "description": "Tells Claude when code it just wrote behaves differently in the library version that is really installed.",
+  "author": { "name": "vaibhav-tadikamalla" },
+  "license": "MIT",
+  "keywords": ["documentation", "versions", "breaking changes"]
+}

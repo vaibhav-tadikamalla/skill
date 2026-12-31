@@ -1,0 +1,146 @@
+{
+  "ecosystem": "py",
+  "name": "polars",
+  "modules": [
+    "polars"
+  ],
+  "released": "2026-10-06",
+  "old": "1.38.1",
+  "verified": "2.2.0",
+  "source": "https://github.com/pola-rs/polars/blob/main/docs/source/releases/upgrade/2.md",
+  "entries": [
+    {
+      "id": "explode-empty",
+      "since": "2.0.0",
+      "kind": "silent",
+      "when": "\\.explode\\(",
+      "unless": "empty_as_null",
+      "text": "explode(): a row whose list is empty now disappears (before: it stayed as one null row). To keep it: df.explode(\"items\", empty_as_null=True).",
+      "proof": {
+        "code": "import polars as pl\nprint(pl.DataFrame({\"a\":[[1],[]]}).explode(\"a\").height, end=\"\")",
+        "old": "2",
+        "new": "1",
+        "fix": {
+          "code": "import polars as pl\nprint(pl.DataFrame({\"items\":[[1],[]]}).explode(\"items\",empty_as_null=True).height,end=\"\")",
+          "out": "2"
+        }
+      }
+    },
+    {
+      "id": "lazy-order",
+      "since": "2.0.0",
+      "kind": "silent",
+      "when": "\\.lazy\\(|\\bLazyFrame\\b|\\bscan_\\w+\\(",
+      "unless": "maintain_order|\\.sort\\(",
+      "context": "\\.join\\(|\\.group_by\\(|\\.unpivot\\(",
+      "text": "Lazy queries now run on the streaming engine, which does not keep row order in joins, group_by or unpivot. If order matters: lf.join(o, on=\"k\", how=\"left\", maintain_order=\"left\"), or .sort(...) at the end.",
+      "proof": {
+        "code": "import polars as pl\nl=pl.LazyFrame({\"k\":[0,1,2]}); r=pl.LazyFrame({\"k\":[2,1,0],\"r\":[1,2,3]})\nprint(l.join(r,on=\"k\",how=\"left\",maintain_order=\"left\").collect()[\"k\"].to_list(), pl.LazyFrame({\"a\":[\"x\",\"y\"],\"b\":[1,2],\"c\":[3,4]}).unpivot([\"b\",\"c\"],index=\"a\").collect()[\"a\"].to_list(), end=\"\")",
+        "old": "[0, 1, 2] ['x', 'y', 'x', 'y']",
+        "new": "[0, 1, 2] ['x', 'x', 'y', 'y']",
+        "fix": {
+          "code": "import polars as pl\nl=pl.LazyFrame({\"k\":[0,1,2]}); r=pl.LazyFrame({\"k\":[2,1,0],\"r\":[1,2,3]})\nprint(l.join(r,on=\"k\",how=\"left\",maintain_order=\"left\").collect()[\"k\"].to_list(),end=\"\")",
+          "out": "[0, 1, 2]"
+        }
+      }
+    },
+    {
+      "id": "datetime-name",
+      "since": "2.0.0",
+      "kind": "silent",
+      "when": "pl\\.(?:datetime|repeat)\\(",
+      "unless": "\\.alias\\(|\\w\\s*=\\s*pl\\.(?:datetime|repeat)\\(",
+      "text": "pl.datetime(...) is now named after its first argument, not \"datetime\", so with_columns(pl.datetime(\"year\",\"month\",\"day\")) overwrites \"year\". Name it: pl.datetime(\"year\",\"month\",\"day\").alias(\"ts\").",
+      "proof": {
+        "code": "import polars as pl\nprint(pl.DataFrame({\"y\":[2024],\"m\":[1],\"d\":[2]}).select(pl.datetime(\"y\",\"m\",\"d\")).columns, end=\"\")",
+        "old": "['datetime']",
+        "new": "['y']",
+        "fix": {
+          "code": "import polars as pl\nprint(pl.DataFrame({\"year\":[2024],\"month\":[1],\"day\":[2]}).with_columns(pl.datetime(\"year\",\"month\",\"day\").alias(\"ts\")).columns,end=\"\")",
+          "out": "['year', 'month', 'day', 'ts']"
+        }
+      }
+    },
+    {
+      "id": "headerless-names",
+      "since": "2.0.0",
+      "kind": "silent",
+      "when": "column_\\d|has_header\\s*=\\s*False",
+      "unless": "new_columns",
+      "text": "Files read with has_header=False now name columns from column_0 (before: from column_1). Safest: pass new_columns=[\"a\", \"b\"].",
+      "proof": {
+        "code": "import polars as pl\nprint(pl.read_csv(b\"1,2\\n\",has_header=False).columns, end=\"\")",
+        "old": "['column_1', 'column_2']",
+        "new": "['column_0', 'column_1']",
+        "fix": {
+          "code": "import polars as pl\nprint(pl.read_csv(b\"1,2\\n\",has_header=False,new_columns=[\"a\",\"b\"]).columns,end=\"\")",
+          "out": "['a', 'b']"
+        }
+      }
+    },
+    {
+      "id": "csv-columns-order",
+      "since": "2.0.0",
+      "kind": "silent",
+      "when": "read_csv\\([^)]{0,300}?\\bcolumns\\s*=",
+      "text": "read_csv(columns=[...]) now returns the columns in the order you list them (before: file order).",
+      "proof": {
+        "code": "import polars as pl\nprint(pl.read_csv(b\"a,b\\n1,2\\n\",columns=[\"b\",\"a\"]).columns, end=\"\")",
+        "old": "['a', 'b']",
+        "new": "['b', 'a']",
+        "fix": {
+          "code": "import polars as pl\nprint(pl.read_csv(b\"a,b\\n1,2\\n\",columns=[\"a\",\"b\"]).columns,end=\"\")",
+          "out": "['a', 'b']"
+        }
+      }
+    },
+    {
+      "id": "uint64-int",
+      "since": "2.0.0",
+      "kind": "silent",
+      "when": "\\bUInt64\\b",
+      "text": "A signed integer column combined with a UInt64 column now gives Int128 (before: Float64). Cast one side if you need another type: pl.col(\"b\").cast(pl.Int64).",
+      "proof": {
+        "code": "import polars as pl\nprint(pl.DataFrame({\"a\":[1],\"b\":[2]},schema={\"a\":pl.Int64,\"b\":pl.UInt64}).select(pl.col(\"a\")+pl.col(\"b\")).dtypes, end=\"\")",
+        "old": "[Float64]",
+        "new": "[Int128]",
+        "fix": {
+          "code": "import polars as pl\nprint(pl.DataFrame({\"a\":[1],\"b\":[2]},schema={\"a\":pl.Int64,\"b\":pl.UInt64}).select(pl.col(\"a\")+pl.col(\"b\").cast(pl.Int64)).dtypes,end=\"\")",
+          "out": "[Int64]"
+        }
+      }
+    },
+    {
+      "id": "selector-ops",
+      "since": "2.0.0",
+      "kind": "silent",
+      "when": "(?:\\bcs|\\bselectors)\\.\\w{1,40}\\([^)\\n]{0,200}\\)\\s*[&|^]\\s*pl\\.col",
+      "text": "selector & pl.col(\"x\") is now a bitwise calculation on values, not a choice of columns. Use cs.integer() & cs.by_name(\"x\").",
+      "proof": {
+        "code": "import polars as pl, polars.selectors as cs\nprint(pl.DataFrame({\"a\":[1],\"m\":[1]}).select(cs.integer() & pl.col(\"m\")).columns, end=\"\")",
+        "old": "['m']",
+        "new": "['a', 'm']",
+        "fix": {
+          "code": "import polars as pl\nimport polars.selectors as cs\nprint(pl.DataFrame({\"a\":[1],\"x\":[1]}).select(cs.integer() & cs.by_name(\"x\")).columns,end=\"\")",
+          "out": "['x']"
+        }
+      }
+    },
+    {
+      "id": "concat-horizontal",
+      "since": "2.0.0",
+      "kind": "error",
+      "when": "how\\s*=\\s*[\"\\']horizontal[\"\\']",
+      "text": "concat(how=\"horizontal\") now raises if the frames differ in height (before: it filled with null). To fill: how=\"horizontal_extend\".",
+      "proof": {
+        "code": "import polars as pl\nprint(pl.concat([pl.DataFrame({\"a\":[1,2]}),pl.DataFrame({\"b\":[1]})],how=\"horizontal\").height, end=\"\")",
+        "old": "2",
+        "new": "ERROR",
+        "fix": {
+          "code": "import polars as pl\nprint(pl.concat([pl.DataFrame({\"a\":[1,2]}),pl.DataFrame({\"b\":[1]})],how=\"horizontal_extend\").rows(),end=\"\")",
+          "out": "[(1, 1), (2, None)]"
+        }
+      }
+    }
+  ]
+}

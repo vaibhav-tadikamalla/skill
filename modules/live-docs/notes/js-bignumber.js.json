@@ -1,0 +1,30 @@
+{
+  "ecosystem": "js",
+  "name": "bignumber.js",
+  "modules": [
+    "bignumber.js"
+  ],
+  "released": "2026-02-23",
+  "old": "9.3.1",
+  "verified": "11.2.0",
+  "source": "https://github.com/MikeMcl/bignumber.js/blob/main/CHANGELOG.md",
+  "entries": [
+    {
+      "id": "invalid-throws",
+      "since": "10.0.0",
+      "kind": "error",
+      "when": "\\.isNaN\\(\\)|Number\\.isNaN\\(",
+      "unless": "STRICT|\\bcatch\\b",
+      "text": "new BigNumber(\"abc\") now throws (before: it gave NaN), so an isNaN() check after it is never reached. Wrap it in try/catch, or since 11.0 use BigNumber.config({ STRICT: false }).",
+      "proof": {
+        "code": "import { BigNumber } from \"bignumber.js\";\nprocess.stdout.write(String(new BigNumber(\"abc\").isNaN()));",
+        "old": "true",
+        "new": "ERROR",
+        "fix": {
+          "code": "import { BigNumber } from \"bignumber.js\";\nBigNumber.config({ STRICT: false });process.stdout.write(String(new BigNumber(\"abc\").isNaN()));",
+          "out": "true"
+        }
+      }
+    }
+  ]
+}

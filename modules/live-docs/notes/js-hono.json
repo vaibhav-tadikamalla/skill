@@ -1,0 +1,45 @@
+{
+  "ecosystem": "js",
+  "name": "hono",
+  "modules": [
+    "hono"
+  ],
+  "released": "2026-12-08",
+  "old": "4.12.0",
+  "verified": "5.0.7",
+  "source": "https://github.com/honojs/hono/blob/main/docs/MIGRATION.md",
+  "entries": [
+    {
+      "id": "signed-cookies",
+      "since": "5.0.0",
+      "kind": "silent",
+      "when": "\\b[gs]etSignedCookie\\(",
+      "text": "Signed cookies now include the cookie name in the signature. Cookies made by hono 4 read as invalid (false) in 5, so existing sessions must be issued again.",
+      "proof": {
+        "code": "import { Hono } from \"hono\"; import { getSignedCookie } from \"hono/cookie\";\nconst a = new Hono(); a.get(\"/\", async (c) => c.text(String(await getSignedCookie(c, \"s\", \"k\"))));\nconst key = await crypto.subtle.importKey(\"raw\", new TextEncoder().encode(\"s\"), { name: \"HMAC\", hash: \"SHA-256\" }, false, [\"sign\"]);\nconst sig = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign(\"HMAC\", key, new TextEncoder().encode(\"v\")))));\nprocess.stdout.write(await (await a.request(\"/\", { headers: { cookie: \"k=\" + encodeURIComponent(\"v.\" + sig) } })).text());",
+        "old": "v",
+        "new": "false",
+        "fix": {
+          "code": "import { Hono } from \"hono\"; import { getSignedCookie, setSignedCookie } from \"hono/cookie\";\nconst a=new Hono();a.get(\"/s\",async(c)=>{await setSignedCookie(c,\"k\",\"v\",\"s\");return c.text(\"\")});a.get(\"/\",async(c)=>c.text(String(await getSignedCookie(c,\"s\",\"k\"))));const k=(await a.request(\"/s\")).headers.get(\"set-cookie\").split(\";\")[0];process.stdout.write(await(await a.request(\"/\",{headers:{cookie:k}})).text());",
+          "out": "v"
+        }
+      }
+    },
+    {
+      "id": "partial-wildcard",
+      "since": "5.0.0",
+      "kind": "silent",
+      "when": "[\"\\'`]/[^\"\\'`\\s]*[\\w-]\\*/",
+      "text": "A * at the end of a path part is now a wildcard in every router: \"/x*/y\" also matches \"/x/y\" and \"/xz/y\" (before: it depended on the router).",
+      "proof": {
+        "code": "import { Hono } from \"hono\";\nconst a = new Hono(); a.get(\"/x*/y\", (c) => c.text(\"hit\")); process.stdout.write(String((await a.request(\"/x/y\")).status));",
+        "old": "404",
+        "new": "200",
+        "fix": {
+          "code": "import { Hono } from \"hono\";\nconst a=new Hono();a.get(\"/x*/y\",(c)=>c.text(\"hit\"));process.stdout.write(String((await a.request(\"/xz/y\")).status));",
+          "out": "200"
+        }
+      }
+    }
+  ]
+}

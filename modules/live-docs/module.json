@@ -1,0 +1,9 @@
+{
+  "name": "live-docs",
+  "purpose": "Corrects code written for an old library version, using the version that is really installed.",
+  "use_when": "Claude writes or edits Python, JavaScript or TypeScript code that uses a library with recent breaking changes.",
+  "do_not_use_when": "The library has not changed, its exact version is unknown, or no code is being written.",
+  "tools": [],
+  "hooks": ["PostToolUse: Write|Edit|MultiEdit|Bash"],
+  "always_on_tokens": 0
+}

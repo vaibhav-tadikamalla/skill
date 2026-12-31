@@ -1,0 +1,46 @@
+{
+  "ecosystem": "js",
+  "name": "js-yaml",
+  "modules": [
+    "js-yaml"
+  ],
+  "released": "2026-06-20",
+  "old": "4.1.1",
+  "verified": "5.6.2",
+  "source": "https://github.com/nodeca/js-yaml/blob/master/docs/migrate_v4_to_v5.md",
+  "entries": [
+    {
+      "id": "merge-and-dates",
+      "since": "5.0.0",
+      "kind": "silent",
+      "when": "\\b(?:load|loadAll)\\(",
+      "unless": "mergeTag|YAML11_SCHEMA",
+      "text": "load() no longer applies \"<<: *name\" merges (you get a key called \"<<\") and dates stay text. For merges: import { load, CORE_SCHEMA, mergeTag } from \"js-yaml\"; load(s, { schema: CORE_SCHEMA.withTags(mergeTag) }). For merges and dates as before: { schema: YAML11_SCHEMA }.",
+      "proof": {
+        "code": "import { load } from \"js-yaml\";\nconst v = load(\"d: &d {a: 1}\\np:\\n  <<: *d\\nt: 2024-01-02\"); process.stdout.write(Object.keys(v.p) + \" \" + typeof v.t);",
+        "old": "a object",
+        "new": "<< string",
+        "fix": {
+          "code": "import { load, CORE_SCHEMA, YAML11_SCHEMA, mergeTag } from \"js-yaml\";\nconst s=\"d: &d {a: 1}\\np:\\n  <<: *d\\nt: 2024-01-02\";\nprocess.stdout.write(Object.keys(load(s,{schema:CORE_SCHEMA.withTags(mergeTag)}).p)+\" \"+Object.keys(load(s,{schema:YAML11_SCHEMA}).p)+\" \"+(load(s,{schema:YAML11_SCHEMA}).t instanceof Date));",
+          "out": "a a true"
+        }
+      }
+    },
+    {
+      "id": "dump-options",
+      "since": "5.0.0",
+      "kind": "silent",
+      "when": "\\b(?:quotingType|noArrayIndent|condenseFlow|noCompatMode)\\b|\\bstyles\\s*:|\\breplacer\\s*:",
+      "text": "These dump() options are now ignored: quotingType, noArrayIndent, condenseFlow, noCompatMode, styles, replacer. New names: quoteStyle: \"double\", seqNoIndent: true.",
+      "proof": {
+        "code": "import { dump } from \"js-yaml\";\nprocess.stdout.write(dump({ a: \"yes\" }, { quotingType: '\"' }).trim());",
+        "old": "a: \"yes\"",
+        "new": "a: 'yes'",
+        "fix": {
+          "code": "import { dump } from \"js-yaml\";\nprocess.stdout.write(dump({ a: \"yes\" }, { quoteStyle: \"double\" })+dump({ b: [1] }, { seqNoIndent: true }));",
+          "out": "a: \"yes\"\nb:\n- 1\n"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "ecosystem": "js",
+  "name": "commander",
+  "modules": [
+    "commander"
+  ],
+  "released": "2026-05-29",
+  "old": "14.0.3",
+  "verified": "15.1.0",
+  "source": "https://github.com/tj/commander.js/blob/master/CHANGELOG.md",
+  "entries": [
+    {
+      "id": "negatable-default",
+      "since": "15.0.0",
+      "kind": "silent",
+      "when": "--no-([\\w-]{1,40})[\\s\\S]{0,1500}?[\"\\'`,\\s]--\\1\\b|[\"\\'`,\\s]--(?!no-)([\\w-]{1,40})\\b[\\s\\S]{0,1500}?--no-\\2\\b",
+      "unless": "--[\\w-]+[\"\\'`]\\s*,\\s*(?:[\"\\'`][^\"\\'`\\n]*[\"\\'`]\\s*,\\s*)?(?:true|false)\\b|setOptionValue|\\.default\\(",
+      "text": "When both --x and --no-x are defined, the option has no default any more: opts().x is undefined, whatever the order (before: true if --no-x came first). Set it: .option(\"--x\", \"text\", true).option(\"--no-x\").",
+      "proof": {
+        "code": "import { Command } from \"commander\";\nconst c = new Command().option(\"--no-x\").option(\"--x\"); c.parse([], { from: \"user\" }); process.stdout.write(String(c.opts().x));",
+        "old": "true",
+        "new": "undefined",
+        "fix": {
+          "code": "import { Command } from \"commander\";\nconst f=(a)=>{const c=new Command().option(\"--x\",\"text\",true).option(\"--no-x\");c.parse(a,{from:\"user\"});return c.opts().x};process.stdout.write([f([]),f([\"--no-x\"]),f([\"--x\"])].join());",
+          "out": "true,false,true"
+        }
+      }
+    }
+  ]
+}

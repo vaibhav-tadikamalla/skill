@@ -1,0 +1,30 @@
+{
+  "ecosystem": "py",
+  "name": "python-dateutil",
+  "modules": [
+    "dateutil"
+  ],
+  "released": "2026-10-21",
+  "old": "2.9.0",
+  "verified": "4.0.0",
+  "source": "https://github.com/dateutil/dateutil/blob/master/NEWS",
+  "entries": [
+    {
+      "id": "gap-offset",
+      "since": "3.0.0",
+      "kind": "silent",
+      "when": "\\bgettz\\(|\\btzlocal\\(",
+      "unless": "datetime_exists|resolve_imaginary",
+      "text": "A local time that does not exist (skipped when summer time starts) now uses the offset from before the change, so its UTC time is one hour later than in dateutil 2.x. Check with tz.datetime_exists(dt), repair with tz.resolve_imaginary(dt).",
+      "proof": {
+        "code": "from datetime import datetime\nfrom dateutil import tz\nprint(datetime(2003,4,6,2,30,tzinfo=tz.gettz(\"America/New_York\")).utcoffset().total_seconds()/3600, end=\"\")",
+        "old": "-4.0",
+        "new": "-5.0",
+        "fix": {
+          "code": "from datetime import datetime\nfrom dateutil import tz\nd=datetime(2003,4,6,2,30,tzinfo=tz.gettz(\"America/New_York\"))\nprint(tz.datetime_exists(d),tz.resolve_imaginary(d).hour,end=\"\")",
+          "out": "False 3"
+        }
+      }
+    }
+  ]
+}
