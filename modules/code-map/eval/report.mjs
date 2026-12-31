@@ -1,14 +1,19 @@
-// Summary of one or more rounds: node eval/report.mjs [--fixed] <round> [<round> ...]
-// --fixed uses corrected checks where a locked one was wrong, and leaves out runs made before the correction.
-import { readFileSync } from 'node:fs'
+// Summary of one or more rounds: node eval/report.mjs [--locked] <round> [<round> ...]
+// Scores come from the corrected callers-django check (results/regrade.jsonl); --locked shows the first, faulty one.
+import { existsSync, readFileSync } from 'node:fs'
 
-const fixed = process.argv.includes('--fixed')
-const all = process.argv.slice(2).filter(a => a !== '--fixed').flatMap(r =>
-  readFileSync(new URL(`results/${r}.jsonl`, import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l)))
-const rows = !fixed ? all : all.filter(r => 'pass_fixed' in r || r.task !== 'callers-django').map(r => ({ ...r, pass: r.pass_fixed ?? r.pass }))
+const locked = process.argv.includes('--locked')
+const load = f => existsSync(new URL(f, import.meta.url)) ? readFileSync(new URL(f, import.meta.url), 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []
+const regraded = new Map(load('results/regrade.jsonl').map(r => [`${r.round}.${r.task}.${r.arm}.${r.rep}`, r.after]))
+const all = process.argv.slice(2).filter(a => a !== '--locked').flatMap(r => { const done = load(`results/${r}.jsonl`); return done.length ? done : load(`work/${r}.jsonl`) })
+const rows = locked ? all : all.map(r => ({ ...r, pass: regraded.get(`${r.round}.${r.task}.${r.arm}.${r.rep}`) ?? r.pass_fixed ?? r.pass }))
+// By source files in the project: pyjwt 26, hono 430, outline 2,649, django 3,054. Exam: scrapy, nest, core, wagtail.
+const SIZE = { 'small-pyjwt': 'small', 'find-hono': 'medium', 'rename-hono': 'medium', 'callers-hono': 'medium' }
+const sizeOf = r => SIZE[r.task] ?? 'large'
+const GROUPS = { 'small project': ['small'], 'medium project': ['medium'], 'large projects': ['large'], 'medium and large together': ['medium', 'large'] }
 const arms = [...new Set(rows.map(r => r.arm))].sort((a, b) => Number(b === 'plain') - Number(a === 'plain'))
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length
-const pick = (arm, small) => rows.filter(r => r.arm === arm && (r.kind === 'small') === small)
+const pick = (arm, small) => rows.filter(r => r.arm === arm && GROUPS[small].includes(sizeOf(r)))
 const perFinished = rs => rs.reduce((x, r) => x + r.cost, 0) / rs.filter(r => r.pass).length
 const pct = x => `${x < 1 ? '-' : '+'}${Math.abs((x - 1) * 100).toFixed(0)}%`
 
@@ -29,15 +34,16 @@ let dev = 0, free = 0
 for (const a of Object.values(cells)) for (const c of Object.values(a)) { dev += c.reduce((x, v) => x + (v / mean(c) - 1) ** 2, 0); free += c.length - 1 }
 const cv = Math.sqrt(dev / Math.max(1, free))
 function balanced(arm, small) {
-  const tasks = Object.keys(cells[arm]).filter(t => cells.plain[t] && (rows.find(r => r.task === t).kind === 'small') === small)
+  const tasks = Object.keys(cells[arm]).filter(t => cells.plain[t] && GROUPS[small].includes(sizeOf({ task: t })))
   const sum = a => tasks.reduce((x, t) => x + mean(cells[a][t]), 0)
   const rel = a => tasks.reduce((x, t) => x + (cv * mean(cells[a][t])) ** 2 / cells[a][t].length, 0) / sum(a) ** 2
   const ratio = sum(arm) / sum('plain'), e = 1.72 * Math.sqrt(rel(arm) + rel('plain'))
   return [ratio, ratio * Math.exp(-e), ratio * Math.exp(e)]
 }
 
-for (const small of [false, true]) {
-  console.log(small ? '\nsmall project' : 'medium and large projects')
+for (const small of Object.keys(GROUPS)) {
+  if (!rows.some(r => GROUPS[small].includes(sizeOf(r)))) continue
+  console.log('\n' + small)
   for (const arm of arms) {
     const rs = pick(arm, small)
     if (!rs.length) continue

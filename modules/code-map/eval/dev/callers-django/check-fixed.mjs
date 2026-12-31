@@ -15,8 +15,11 @@ for root in ("django", "tests"):
         s = f.read_text(errors="ignore")
         if "http_date" not in s: continue
         tree = ast.parse(s)
-        # Calls inside assertRaises are tests that the old style now fails.
-        meant = {id(c) for w in ast.walk(tree) if isinstance(w, ast.With) and "assertRaises" in ast.dump(w.items[0]) for c in ast.walk(w)}
+        # In the tests only: a call inside assertRaises(TypeError) checks that the old style now fails.
+        def expects(w):
+            c = w.items[0].context_expr
+            return isinstance(c, ast.Call) and getattr(c.func, "attr", "").startswith("assertRaises") and bool(c.args) and getattr(c.args[0], "id", "") == "TypeError"
+        meant = {id(c) for w in ast.walk(tree) if root == "tests" and isinstance(w, ast.With) and expects(w) for c in ast.walk(w)}
         for n in ast.walk(tree):
             if id(n) in meant: continue
             if isinstance(n, ast.Call) and (getattr(n.func, "id", None) or getattr(n.func, "attr", None)) == "http_date" and (n.args or not n.keywords): bad.append((str(f), n.lineno))

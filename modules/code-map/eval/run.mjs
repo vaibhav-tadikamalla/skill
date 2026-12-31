@@ -1,6 +1,8 @@
 // Runs whole Claude Code sessions on the tasks and records cost and pass/fail.
 //   node eval/run.mjs setup                      fetch the projects, install what the checks need, build the rival
 //   node eval/run.mjs verify [dev|exam] [task]     every check must fail untouched and pass on the reference solution
+//   node eval/run.mjs prove                      right and wrong solutions against the corrected callers-django check
+//   node eval/run.mjs regrade r1 r2 ...         rebuild finished answers from the logs and grade them with both checks
 //   node eval/run.mjs run <round> [options]      --set dev --arms plain,codemap,codegraph:1 --reps 2 --model haiku --tasks a,b --skip task.arm.rep
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -130,7 +132,9 @@ async function run(round, o) {
   rmSync(p, { recursive: true, force: true })
   for (const f of ['.claude-plugin', 'hooks', 'dist', 'skills', '.mcp.json']) if (existsSync(join(plugin, f))) cpSync(join(plugin, f), join(p, f), { recursive: true })
   const names = o.tasks?.split(','), arms = o.arms.split(',')
-  const file = join(here, 'results', `${round}.jsonl`), logs = join(work, 'logs', round)
+  // Raw rows go to an ignored folder while the round runs; copy the file to results/ when it ends.
+  mkdirSync(join(here, 'work'), { recursive: true })
+  const file = join(here, 'work', `${round}.jsonl`), logs = join(work, 'logs', round)
   // An interrupted round continues: runs that already have a row are not repeated.
   const have = new Set(existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).map(r => `${r.task}.${r.arm}.${r.rep}`) : [])
   const jobs = [], skip = o.skip?.split(',') ?? []
@@ -166,9 +170,64 @@ async function run(round, o) {
   if (limit) { console.log(`STOPPED: ${limit}. Run the same command again later.`); process.exitCode = 1 }
 }
 
+const djangoTask = () => tasksOf('dev').find(t => t.name === 'callers-django')
+
+async function prove() {
+  const t = djangoTask(), { solve } = await import(join(t.dir, 'solution.mjs'))
+  const edit = (f, from, to) => dir => { const p = join(dir, f), s = readFileSync(p, 'utf8'); if (!s.includes(from)) throw new Error('nothing to change in ' + f); writeFileSync(p, s.replace(from, to)) }
+  const test = body => edit('tests/utils_tests/test_http.py', 'class HttpDateProcessingTests(unittest.TestCase):\n', `class HttpDateProcessingTests(unittest.TestCase):\n    def test_old_style(self):\n${body}\n`)
+  const cases = [
+    ['right: solution as is', true, []],
+    ['right: also tests that a positional call raises TypeError', true, [test('        with self.assertRaises(TypeError):\n            http_date(0)')]],
+    ['wrong: one caller in the code left as it was', false, [edit('django/views/static.py', 'http_date(epoch_seconds=', 'http_date(')]],
+    ['wrong: one caller in the tests left as it was', false, [edit('tests/view_tests/tests/test_static.py', 'http_date(epoch_seconds=', 'http_date(')]],
+    ['wrong: positional call hidden in assertRaises(Exception)', false, [test('        with self.assertRaises(Exception):\n            http_date(0)')]],
+    ['wrong: argument still optional', false, [edit('django/utils/http.py', '(*, epoch_seconds)', '(*, epoch_seconds=None)')]],
+  ]
+  await pool(cases.map(([label, want, edits]) => async () => {
+    const { root, dir } = copy(t.repo)
+    solve(dir, sh); for (const e of edits) e(dir)
+    const [old, now] = [await verdict(t, dir, ''), await verdict(t, dir, '', 'check-fixed.mjs')]
+    console.log(`${now.pass === want ? 'good' : 'BAD '} ${label}: locked check ${old.pass ? 'pass' : 'fail'}, corrected check ${now.pass ? 'pass' : 'fail'}`)
+    rmSync(root, { recursive: true, force: true })
+  }), 4)
+}
+
+async function regrade(rounds) {
+  const t = djangoTask(), file = join(here, 'results', 'regrade.jsonl')
+  const jobs = rounds.flatMap(round => readFileSync(join(here, 'results', round + '.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(r => r.task === t.name))
+  const out = []
+  await pool(jobs.map(r => async () => {
+    const { root, dir } = copy(t.repo)
+    const log = readFileSync(join(work, 'logs', r.round, `${r.task}.${r.arm}.${r.rep}.jsonl`), 'utf8').trim().split('\n').map(l => JSON.parse(l))
+    const old = log.find(d => d.type === 'system' && d.subtype === 'init').cwd
+    const parts = log.flatMap(d => ['assistant', 'user'].includes(d.type) && Array.isArray(d.message.content) ? d.message.content : [])
+    const failed = new Set(parts.filter(b => b.type === 'tool_result' && b.is_error).map(b => b.tool_use_id))
+    let missed = 0
+    for (const b of parts.filter(b => b.type === 'tool_use')) {
+      const i = JSON.parse(JSON.stringify(b.input).replaceAll(old, dir))
+      if (b.name === 'Bash') await new Promise(done => spawn('bash', ['-c', i.command], { cwd: dir, env: cleanEnv(dir), stdio: 'ignore', timeout: 400000 }).on('close', done))
+      if (failed.has(b.id)) continue
+      if (b.name === 'Write') writeFileSync(i.file_path, i.content)
+      if (b.name === 'Edit') {
+        const s = readFileSync(i.file_path, 'utf8')
+        if (!s.includes(i.old_string)) { missed++; continue }
+        writeFileSync(i.file_path, i.replace_all ? s.replaceAll(i.old_string, () => i.new_string) : s.replace(i.old_string, () => i.new_string))
+      }
+    }
+    const [before, after] = [await verdict(t, dir, ''), await verdict(t, dir, '', 'check-fixed.mjs')]
+    const row = { round: r.round, task: r.task, arm: r.arm, rep: r.rep, recorded: r.pass, before: before.pass, after: after.pass, missed_edits: missed, ...(after.pass ? {} : { why: after.why.slice(-300) }) }
+    out.push(row); console.log(JSON.stringify(row))
+    rmSync(root, { recursive: true, force: true })
+  }), 4)
+  writeFileSync(file, out.sort((a, b) => `${a.round}${a.arm}${a.rep}`.localeCompare(`${b.round}${b.arm}${b.rep}`)).map(r => JSON.stringify(r) + '\n').join(''))
+}
+
 const [cmd, name, ...rest] = process.argv.slice(2)
 if (cmd === 'setup') setup()
 if (cmd === 'verify') await verify(name ?? 'dev', rest[0])
+if (cmd === 'prove') await prove()
+if (cmd === 'regrade') await regrade([name, ...rest])
 if (cmd === 'run') {
   const o = { set: 'dev', arms: 'plain,codemap', reps: '1', model: 'haiku', jobs: '4' }
   for (let i = 0; i < rest.length; i += 2) o[rest[i].slice(2)] = rest[i + 1]
