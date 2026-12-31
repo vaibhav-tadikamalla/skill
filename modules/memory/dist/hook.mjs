@@ -313,7 +313,8 @@ function score(prompt, note) {
 }
 function pick(prompt, notes, alreadyShown) {
   const words = subjectWords(prompt);
-  const hits = notes.map((note) => ({ note, score: score(words, note) })).filter((hit) => hit.score >= PASS).sort((a, b) => b.score - a.score || b.note.id - a.note.id);
+  const few = alreadyShown.length === 0 && notes.length <= MAX_NOTES;
+  const hits = notes.map((note) => ({ note, score: score(words, note) })).filter((hit) => few || hit.score >= PASS).sort((a, b) => b.score - a.score || b.note.id - a.note.id);
   const chosen = [];
   let tokens = roughTokens(HEADER);
   for (const { note } of hits) {

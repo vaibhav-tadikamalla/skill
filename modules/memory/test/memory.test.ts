@@ -37,13 +37,26 @@ function teach(memory: string, words = 'No, not like that. We always do it anoth
   assert.match(ask(words, session), /Memory: </);
   return stop(`Fixed.\n\n${memory}`, session);
 }
+/** Enough notes about other things that search, and not "show them all", decides. */
+function fill() {
+  for (const [text, when] of [['Icons come from the Lucide set', 'icon, svg'], ['Mails go out through Postmark', 'email, mailer'],
+    ['Translations live in locales as YAML', 'translation, locale'], ['Charts use the colour-blind palette', 'chart, graph'], ['Logs are JSON lines', 'logging, logger']])
+    teach(`Memory: ${text}. | when: ${when}`);
+}
 const onDisk = (): string =>
   readdirSync(join(config, 'memory-notes')).map((f) => readFileSync(join(config, 'memory-notes', f), 'latin1')).join('');
 
 const MONEY = 'Memory: Store money as whole cents, never as floats, because sums drifted. | when: price, total, discount, invoice, currency, payment, tax';
 
-test('a correction is saved, and shown in a new chat only when it matters', () => {
+test('a project with few notes gives them all to a new chat, once', () => {
+  teach(MONEY);
+  assert.match(ask('Rename the login button', 's2'), /#1/);
+  assert.equal(ask('discount per invoice', 's2').match(/#1/), null);
+});
+
+test('with many notes, a note is shown only when it matters', () => {
   assert.match(teach(MONEY).systemMessage, /saved note #1/);
+  fill();
   const later = ask('Please add a discount field to orders', 's2');
   assert.match(later, /#1, \d{4}-\d\d-\d\d: «Store money as whole cents/);
   assert.doesNotMatch(later, /when:/);
@@ -67,6 +80,7 @@ test('any follow-up opens the save step, once per chat, and a report from anothe
 });
 
 test('a rule for all work is shown whatever the request says', () => {
+  fill();
   teach('Memory: Each change needs a file in changes/. | when: any change');
   teach(MONEY);
   assert.match(ask('Rename the login button', 's2'), /changes\//);
@@ -75,6 +89,7 @@ test('a rule for all work is shown whatever the request says', () => {
 });
 
 test('a scope without a subject covers all work, a scope with one does not', () => {
+  fill();
   teach('Memory: Write a changes file for all edits. | when: adding or changing any function in src/ files');
   assert.match(ask('Rename the login button', 's2'), /changes file/);
   teach('Memory: The server lives at host v3. | when: any change to server addresses');

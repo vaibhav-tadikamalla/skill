@@ -34,9 +34,12 @@ function score(prompt: ReadonlySet<string>, note: Note): number {
 /** The notes that matter for this prompt, best first. `notes` come newest first; an empty list is a normal answer. */
 export function pick(prompt: string, notes: readonly Note[], alreadyShown: readonly number[]): Note[] {
   const words = subjectWords(prompt);
+  // Word search misses "expiresAt" for a note about timestamps. While a project has only a few notes, a new chat
+  // simply gets them all and Claude judges; the search decides only when there are too many.
+  const few = alreadyShown.length === 0 && notes.length <= MAX_NOTES;
   const hits = notes
     .map((note) => ({ note, score: score(words, note) }))
-    .filter((hit) => hit.score >= PASS)
+    .filter((hit) => few || hit.score >= PASS)
     .sort((a, b) => b.score - a.score || b.note.id - a.note.id);
   const chosen: Note[] = [];
   let tokens = roughTokens(HEADER);
