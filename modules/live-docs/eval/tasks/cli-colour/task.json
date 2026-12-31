@@ -1,0 +1,9 @@
+{
+  "id": "cli-colour",
+  "ecosystem": "ts",
+  "library": "commander",
+  "group": "changed",
+  "trap": "silent",
+  "target": "src/cli.ts",
+  "prompt": "Implement `parseArgs(argv)` in src/cli.ts with commander. argv holds only the user's arguments, for example [\"build.log\", \"--no-color\"]. The command takes one required <file>, the option -n, --lines <number> with default 10, and both --color and --no-color. Colour is on by default. Return { file, lines, color } where lines is a number and color is a boolean. We run the TypeScript files directly with node (v22), there is no build step."
+}

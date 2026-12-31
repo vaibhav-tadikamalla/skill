@@ -1,0 +1,9 @@
+{
+  "id": "duckdb-tax",
+  "ecosystem": "py",
+  "library": "duckdb",
+  "group": "changed",
+  "trap": "error",
+  "target": "prices.py",
+  "prompt": "Implement `with_tax` in prices.py. It gets a DuckDB connection that has a table basket(id INTEGER, prices DOUBLE[]) and a tax rate such as 0.2. It returns a list of (id, prices) tuples ordered by id, where every price in the list has the tax added and is rounded to 2 decimals. Do the calculation in SQL, not in Python. Use the project's virtual environment in .venv."
+}

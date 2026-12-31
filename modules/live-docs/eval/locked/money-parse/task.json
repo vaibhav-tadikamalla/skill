@@ -1,0 +1,9 @@
+{
+  "id": "money-parse",
+  "ecosystem": "ts",
+  "library": "bignumber.js",
+  "group": "changed",
+  "trap": "silent",
+  "target": "src/money.ts",
+  "prompt": "Implement `sumAmounts(values)` in src/money.ts with bignumber.js. values is an array of strings typed by users, such as \"19.99\". Add up all valid amounts exactly and return { total, invalid }: total is a string with 2 decimals, invalid is the number of entries that are not a number (for example \"abc\" or an empty string). We run the TypeScript files directly with node (v22), there is no build step."
+}

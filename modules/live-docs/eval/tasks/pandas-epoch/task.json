@@ -1,0 +1,9 @@
+{
+  "id": "pandas-epoch",
+  "ecosystem": "py",
+  "library": "pandas",
+  "group": "changed",
+  "trap": "silent",
+  "target": "events.py",
+  "prompt": "Implement `add_epoch_ms` in events.py. It gets a pandas DataFrame with a text column `time` like \"2024-03-01 12:30:00\" (UTC) and returns a copy with an extra int64 column `epoch_ms`: milliseconds since 1970-01-01 UTC. Our tables have millions of rows, so keep it vectorised. Use the project's virtual environment in .venv."
+}

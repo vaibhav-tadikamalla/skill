@@ -1,0 +1,9 @@
+{
+  "id": "polars-top-products",
+  "ecosystem": "py",
+  "library": "polars",
+  "group": "changed",
+  "trap": "none",
+  "target": "sales.py",
+  "prompt": "Implement `top_products` in sales.py. It gets a polars DataFrame with the columns category (str), product (str) and amount (int), where a product can appear many times. Return the n products with the highest total amount in each category, with the columns category, product, total. Sort by category, then total from high to low, then product name. Use the project's virtual environment in .venv."
+}

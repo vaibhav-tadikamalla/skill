@@ -1,0 +1,9 @@
+{
+  "id": "polars-order-lines",
+  "ecosystem": "py",
+  "library": "polars",
+  "group": "changed",
+  "trap": "silent",
+  "target": "report.py",
+  "prompt": "Implement `order_lines` in report.py. It gets a polars DataFrame with the columns order_id (int), customer (str) and items (list of str) and returns one row per item with the columns order_id, customer, item, in the original order. Orders that have no items yet must stay in the report as one row with a null item. Use the project's virtual environment in .venv."
+}

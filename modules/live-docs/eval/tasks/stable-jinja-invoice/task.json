@@ -1,0 +1,9 @@
+{
+  "id": "stable-jinja-invoice",
+  "ecosystem": "py",
+  "library": "jinja2",
+  "group": "stable",
+  "trap": "none",
+  "target": "invoice.py",
+  "prompt": "Implement `render_invoice` in invoice.py with Jinja2. It gets a customer name and a list of (description, quantity, unit_price) tuples and returns HTML: an <h1> with the customer name, then a <table> with one <tr> per line that has three <td> cells (description, quantity, line total with 2 decimals), then <p>Total: X</p> with 2 decimals. Text from customers must be HTML-escaped. Use the project's virtual environment in .venv."
+}
