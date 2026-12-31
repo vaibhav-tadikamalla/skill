@@ -1,7 +1,7 @@
 // Runs whole Claude Code sessions on the tasks and records cost and pass/fail.
 //   node eval/run.mjs setup                      fetch the projects, install what the checks need, build the rival
 //   node eval/run.mjs verify [dev|exam] [task]     every check must fail untouched and pass on the reference solution
-//   node eval/run.mjs run <round> [options]      --set dev --arms plain,codemap --reps 2 --model haiku --tasks a,b
+//   node eval/run.mjs run <round> [options]      --set dev --arms plain,codemap,codegraph:1 --reps 2 --model haiku --tasks a,b
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -53,8 +53,8 @@ function copy(repo) {
 }
 const cleanEnv = dir => ({ PATH: `${join(venv, 'bin')}:${process.env.PATH}`, HOME: process.env.HOME, LANG: 'C.UTF-8', PYTHONPATH: dir, PYTHONDONTWRITEBYTECODE: '1' })
 
-function verdict(task, dir, reply) {
-  const r = spawnSync(process.execPath, [join(task.dir, 'check.mjs')], { cwd: dir, env: { ...cleanEnv(dir), REPLY: reply }, encoding: 'utf8', timeout: 400000 })
+function verdict(task, dir, reply, file = 'check.mjs') {
+  const r = spawnSync(process.execPath, [join(task.dir, file)], { cwd: dir, env: { ...cleanEnv(dir), REPLY: reply }, encoding: 'utf8', timeout: 400000 })
   return { pass: r.status === 0, why: r.status === 0 ? '' : (r.stdout + r.stderr).slice(-600) }
 }
 
@@ -79,6 +79,13 @@ const ARMS = {
     const env = { CODE_MAP_DATA: join(root, 'map'), ...(process.env.CODE_MAP_MIN_FILES ? { CODE_MAP_MIN_FILES: process.env.CODE_MAP_MIN_FILES } : {}) }
     sh(process.execPath, ['--disable-warning=ExperimentalWarning', join(p, 'dist/cli.mjs'), 'index', dir], { env: { ...cleanEnv(dir), ...env } })
     return { args: ['--plugin-dir', p], env, used: log => existsSync(join(root, 'map/log.jsonl')) && /"chars":[1-9]/.test(readFileSync(join(root, 'map/log.jsonl'), 'utf8')) }
+  },
+  // Approach A from docs/DESIGN.md: a fixed text at session start and nothing else.
+  hint: (dir, root) => {
+    const text = readFileSync(join(here, 'hint.txt'), 'utf8')
+    writeFileSync(join(root, 'hint.json'), JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }))
+    writeFileSync(join(root, 'hook.json'), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: `cat "${join(root, 'hint.json')}"` }] }] } }))
+    return { args: ['--settings', join(root, 'hook.json')], env: {}, used: log => log.includes('"hook_response"') }
   },
   codegraph: (dir, root) => {
     const bin = join(rival, 'dist/bin/codegraph.js'), env = { DO_NOT_TRACK: '1', CODEGRAPH_TELEMETRY: '0' }
@@ -113,7 +120,10 @@ async function run(round, o) {
   for (const f of ['.claude-plugin', 'hooks', 'dist', 'skills', '.mcp.json']) if (existsSync(join(plugin, f))) cpSync(join(plugin, f), join(p, f), { recursive: true })
   const names = o.tasks?.split(','), arms = o.arms.split(',')
   const jobs = []
-  for (const t of tasksOf(o.set)) if (!names || names.includes(t.name)) for (const arm of arms) for (let rep = 1; rep <= Number(o.reps); rep++) jobs.push({ t, arm, rep })
+  for (const t of tasksOf(o.set)) if (!names || names.includes(t.name)) for (const a of arms) {
+    const [arm, reps = o.reps] = a.split(':')
+    for (let rep = 1; rep <= Number(reps); rep++) jobs.push({ t, arm, rep })
+  }
   for (let i = jobs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [jobs[i], jobs[j]] = [jobs[j], jobs[i]] }
   const file = join(here, 'results', `${round}.jsonl`), logs = join(work, 'logs', round)
   mkdirSync(logs, { recursive: true }); mkdirSync(join(here, 'results'), { recursive: true })
@@ -126,8 +136,10 @@ async function run(round, o) {
     writeFileSync(join(logs, id + '.jsonl'), out)
     const last = out.trim().split('\n').reverse().map(l => { try { return JSON.parse(l) } catch { return {} } }).find(l => l.type === 'result')
     const v = last && !last.is_error ? verdict(t, dir, last.result ?? '') : { pass: false, why: 'no result: ' + (last?.result ?? err).slice(-300) }
+    // A corrected check may sit beside a locked one that turned out wrong; both results are kept.
+    const fixed = existsSync(join(t.dir, 'check-fixed.mjs')) ? verdict(t, dir, last?.result ?? '', 'check-fixed.mjs').pass : v.pass
     const u = last?.usage ?? {}
-    const row = { round, task: t.name, kind: t.kind, arm, rep, model: o.model, pass: v.pass, cost: last?.total_cost_usd, turns: last?.num_turns, ms: last?.duration_ms, setup_ms: setupMs,
+    const row = { round, task: t.name, kind: t.kind, arm, rep, model: o.model, pass: v.pass, pass_fixed: fixed, cost: last?.total_cost_usd, turns: last?.num_turns, ms: last?.duration_ms, setup_ms: setupMs,
       input: u.input_tokens, cache_write: u.cache_creation_input_tokens, cache_read: u.cache_read_input_tokens, output: u.output_tokens, used: a.used ? a.used(out) : null, ...(v.pass ? {} : { why: v.why.slice(0, 400) }) }
     appendFileSync(file, JSON.stringify(row) + '\n')
     console.log(`${v.pass ? 'pass' : 'FAIL'} ${id} $${row.cost?.toFixed(4)} ${row.turns} turns ${Math.round(row.ms / 1000)}s${row.used === false ? ' NOT USED' : ''} ${v.pass ? '' : row.why.split('\n')[0].slice(0, 120)}`)

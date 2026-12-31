@@ -94,13 +94,38 @@ test('links uses through re-exports, aliases and renames, and separates same nam
 test('links Python imports', async () => {
   const p = project({
     'pkg/__init__.py': 'from .core import run\n', 'pkg/core.py': 'def run():\n    pass\n',
-    'app.py': 'from pkg import run\nrun()\n', 'b.py': 'import pkg.core\npkg.core.run()\n', 'c.py': 'x.run()\n',
+    'app.py': 'from pkg import run\nrun()\n', 'd.py': 'from pkg import core\ncore.run()\n', 'b.py': 'import pkg.core\npkg.core.run()\n', 'c.py': 'x.run()\n',
   })
   try {
     await p.store.refresh()
     const u = uses(p.store, 'run', 'pkg/core.py')
-    assert.deepEqual(u.sure, ['app.py:1', 'app.py:2', 'b.py:2', 'pkg/__init__.py:1'])
+    assert.deepEqual(u.sure, ['app.py:1', 'app.py:2', 'b.py:2', 'd.py:2', 'pkg/__init__.py:1'])
     assert.deepEqual(u.unsure, ['c.py:1'])
+  } finally { p.done() }
+})
+
+test('a method with the same name is not a use, and docs and comments are listed', async () => {
+  const p = project({
+    'src/a.ts': 'export function send() {}', 'README.md': 'Call send first.\n',
+    'src/b.ts': "import { send } from './a'\nclass Box {\n  async send() {\n    return send()\n  }\n}\n// send is great",
+  })
+  try {
+    await p.store.refresh()
+    const u = new Linker(p.store).uses(p.store.named('send').find(d => d.path === 'src/a.ts')!)
+    assert.deepEqual(u.sure.map(x => x.line), [1, 4])
+    assert.deepEqual([u.other, u.text.length, u.docs.map(x => x.path)], [1, 1, ['README.md']])
+    assert.match(answer(p.store, 'rename `send`'), /covers every line/)
+  } finally { p.done() }
+})
+
+test('finds code from plain words, by several agreeing words', async () => {
+  const p = project({
+    'src/hook.ts': '/** Turns the webhook off after too many failures. */\nexport function disableWebhook() { return failureRate > threshold }',
+    ...Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`src/x${i}.ts`, `export function webhookThing${i}() { return ${i} }`])),
+  })
+  try {
+    await p.store.refresh()
+    assert.match(answer(p.store, 'What stops a webhook that keeps failing past the threshold?'), /src\/hook\.ts: disableWebhook 2-2/)
   } finally { p.done() }
 })
 

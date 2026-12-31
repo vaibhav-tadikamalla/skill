@@ -147,9 +147,14 @@ export class Store {
       FROM search JOIN defs d ON d.id=search.rowid JOIN files f ON f.id=d.file
       WHERE search MATCH ? ORDER BY score LIMIT ?`).all(match, limit) as any
   }
-  /** How many definitions contain the word, to tell rare words from common ones. */
-  frequency(word: string): number {
-    return (this.db.prepare('SELECT count(*) AS n FROM search WHERE search MATCH ?').get(`"${word}"`) as { n: number }).n
+  /** Which of these definitions match. */
+  having(match: string, ids: number[]): number[] {
+    const rows = this.db.prepare('SELECT rowid AS id FROM search WHERE search MATCH ? AND rowid IN (SELECT value FROM json_each(?))').all(match, JSON.stringify(ids))
+    return rows.map(r => Number(r.id))
+  }
+  /** How many definitions match, to tell rare words from common ones. */
+  frequency(match: string): number {
+    return (this.db.prepare('SELECT count(*) AS n FROM search WHERE search MATCH ?').get(match) as { n: number }).n
   }
   size(): number { return (this.db.prepare('SELECT count(*) AS n FROM defs').get() as { n: number }).n }
   close() { this.db.close() }

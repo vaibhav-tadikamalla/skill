@@ -23,11 +23,17 @@ project put question reads really repo repository request requires result return
 so some something source start still such sure take task tell than that the their them then there these they thing things this those through to
 together too tries try two type under understand until up update updated us use used user uses using value values very want was way we well were what
 when where whether which while who whole whose why will with within without work working works would write written yes yet you your answer
-json final reply exactly step steps every`.split(/\s+/))
+json object objects string array path paths name final reply somewhere someone exactly step steps every`.split(/\s+/))
 
 /** The words of a prompt that can help find code. */
 export function searchWords(prompt: string): string[] {
   const seen = new Set<string>()
   for (const w of words(prompt).split(' ')) if (w.length > 2 && !STOP.has(w)) seen.add(w)
   return [...seen]
+}
+
+/** A full-text query for a word and its other forms: `failing` also finds `failed` and `failure`. */
+export function ftsTerm(word: string): string {
+  const stem = word.replace(/(ations?|ings?|ed|es|s|ers?|ly)$/, '').replace(/([bdgmnprt])\1$/, '$1')
+  return stem.length >= 4 ? `"${stem}"*` : `"${word}"`
 }

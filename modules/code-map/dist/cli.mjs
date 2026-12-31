@@ -4256,11 +4256,15 @@ project put question reads really repo repository request requires result return
 so some something source start still such sure take task tell than that the their them then there these they thing things this those through to
 together too tries try two type under understand until up update updated us use used user uses using value values very want was way we well were what
 when where whether which while who whole whose why will with within without work working works would write written yes yet you your answer
-json final reply exactly step steps every`.split(/\s+/));
+json object objects string array path paths name final reply somewhere someone exactly step steps every`.split(/\s+/));
 function searchWords(prompt) {
   const seen = /* @__PURE__ */ new Set();
   for (const w of words(prompt).split(" ")) if (w.length > 2 && !STOP.has(w)) seen.add(w);
   return [...seen];
+}
+function ftsTerm(word) {
+  const stem = word.replace(/(ations?|ings?|ed|es|s|ers?|ly)$/, "").replace(/([bdgmnprt])\1$/, "$1");
+  return stem.length >= 4 ? `"${stem}"*` : `"${word}"`;
 }
 
 // src/store.ts
@@ -4402,9 +4406,14 @@ var Store = class {
       FROM search JOIN defs d ON d.id=search.rowid JOIN files f ON f.id=d.file
       WHERE search MATCH ? ORDER BY score LIMIT ?`).all(match, limit);
   }
-  /** How many definitions contain the word, to tell rare words from common ones. */
-  frequency(word) {
-    return this.db.prepare("SELECT count(*) AS n FROM search WHERE search MATCH ?").get(`"${word}"`).n;
+  /** Which of these definitions match. */
+  having(match, ids) {
+    const rows = this.db.prepare("SELECT rowid AS id FROM search WHERE search MATCH ? AND rowid IN (SELECT value FROM json_each(?))").all(match, JSON.stringify(ids));
+    return rows.map((r) => Number(r.id));
+  }
+  /** How many definitions match, to tell rare words from common ones. */
+  frequency(match) {
+    return this.db.prepare("SELECT count(*) AS n FROM search WHERE search MATCH ?").get(match).n;
   }
   size() {
     return this.db.prepare("SELECT count(*) AS n FROM defs").get().n;
@@ -4416,6 +4425,7 @@ var Store = class {
 
 // src/uses.ts
 var MAX_MATCHES = 4e3;
+var SOURCE = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs", "*.py"];
 var BUILTIN = new Set(`add all any append apply bind call catch clear close concat copy count delete digest encode decode end entries every
 exec extend filter find finally flat flush forEach format from get has includes index indexOf insert items join keys length map match name next
 open parse pop push read reduce remove replace reset resolve reverse search send set size slice some sort splice split start stop strip
@@ -4543,26 +4553,10 @@ var Linker = class {
   }
   uses(def) {
     const top = !def.parent;
-    const out2 = { sure: [], unsure: [], other: 0, cut: false };
-    const alone = this.store.named(def.name).filter((d) => d.kind !== "field" && d.kind !== "attribute").length <= 1;
-    const raw = git(this.store.root, [
-      "grep",
-      "-zInwF",
-      "--untracked",
-      "--no-color",
-      "-e",
-      def.name,
-      "--",
-      "*.ts",
-      "*.tsx",
-      "*.mts",
-      "*.cts",
-      "*.js",
-      "*.jsx",
-      "*.mjs",
-      "*.cjs",
-      "*.py"
-    ], [0, 1]);
+    const out2 = { sure: [], unsure: [], text: [], docs: this.docs(def.name), other: 0, cut: false };
+    const same = this.store.named(def.name);
+    const alone = same.filter((d) => d.kind !== "field" && d.kind !== "attribute").length <= 1;
+    const raw = git(this.store.root, ["grep", "-zInwF", "--untracked", "--no-color", "-e", def.name, "--", ...SOURCE], [0, 1]);
     const byFile = /* @__PURE__ */ new Map();
     let n = 0;
     for (const row of raw.split("\n")) {
@@ -4574,15 +4568,20 @@ var Linker = class {
       }
       byFile.set(path, [...byFile.get(path) ?? [], { line: Number(line), text }]);
     }
-    for (const [path, rows] of byFile) this.sort(def, path, rows, top, alone, out2);
+    for (const [path, rows] of byFile) this.sort(def, path, rows, top, alone, same.filter((d) => d.path === path && d.id !== def.id), out2);
     return out2;
   }
-  sort(def, path, rows, top, alone, out2) {
+  sort(def, path, rows, top, alone, twins, out2) {
     const name2 = def.name;
     const locals = this.imports(path);
     let bare = path === def.path && top ? "this" : "unknown";
     const spaces = /* @__PURE__ */ new Set();
     if (top) for (const i2 of locals) {
+      const file = path.endsWith(".py") && i2.imported !== "*" ? this.module(path, i2.module.replace(/([^.])$/, "$1.") + i2.imported) : void 0;
+      if (file) {
+        if (file === def.path) spaces.add(i2.local);
+        continue;
+      }
       const target = i2.module === "." ? path : this.module(path, i2.module);
       if (i2.imported === "*" && i2.local !== "*") {
         if (target && this.origin(target, name2)?.path === def.path) spaces.add(i2.local);
@@ -4599,7 +4598,14 @@ var Linker = class {
     for (const r of rows) {
       if (path === def.path && r.line === def.line) continue;
       const kind = mention(r.text, name2);
-      if (kind === "none") continue;
+      if (kind === "none") {
+        out2.text.push({ path, line: r.line, text: r.text.trim(), sure: false });
+        continue;
+      }
+      if (kind === "plain" && twins.some((d) => r.line >= d.line && r.line <= d.line + 3 && defines(r.text, name2))) {
+        out2.other++;
+        continue;
+      }
       let sure;
       if (kind === "member") {
         const owner = new RegExp(`([\\w$.]+)\\??\\.${escape(name2)}(?![\\w$])`).exec(r.text)?.[1] ?? "";
@@ -4617,6 +4623,13 @@ var Linker = class {
       else out2.other++;
     }
   }
+  docs(name2) {
+    const raw = git(this.store.root, ["grep", "-zInwF", "--untracked", "--no-color", "-m", "3", "-e", name2, "--", ...SOURCE.map((g) => ":!" + g), ":!*.lock", ":!*lock.json", ":!*lock.yaml"], [0, 1]);
+    return raw.split("\n").slice(0, 200).flatMap((row) => {
+      const [path, line] = row.split("\0");
+      return path && line ? [{ path, line: Number(line) }] : [];
+    });
+  }
   /** Adds the lines that use a definition under another local name. */
   renamed(path, local, rows) {
     let text;
@@ -4633,6 +4646,7 @@ var Linker = class {
   }
 };
 var escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+var defines = (line, name2) => new RegExp(`(^|[\\s*])(def|function|class|const|let|var|type|interface|async|static|get|set|public|private|protected)\\s+\\*?${escape(name2)}\\b|^\\s*${escape(name2)}\\s*[<(=:]`).test(line);
 function mention(line, name2) {
   if (/^\s*(\/\/|\*|\/\*|#)/.test(line)) return "none";
   const code = line.replace(/(['"])(?:\\.|(?!\1).)*\1/g, (m2) => m2[0] + " ".repeat(m2.length - 2) + m2[0]).replace(/\/\/.*$|\s#\s.*$/, "");
@@ -4649,7 +4663,7 @@ function stripJson(s) {
 }
 
 // src/lookup.ts
-var BUDGET_CHARS = 3200;
+var BUDGET_CHARS = 5e3;
 var TEST = /(^|\/)(tests?|__tests__|__mocks__|spec|specs|e2e|fixtures|testing|benchmarks?|examples?)\/|(^|\/)(test_[^/]*|conftest)\.py$|[._-](test|spec)\.[^/]+$/;
 var FIELDS = /* @__PURE__ */ new Set(["field", "attribute"]);
 function codeNames(prompt) {
@@ -4686,46 +4700,46 @@ function resolve(store, name2, paths) {
 }
 function useLines(linker, store, d, room) {
   const u = linker.uses(d);
-  const group = (list) => {
-    const files = /* @__PURE__ */ new Map();
-    for (const x of list) files.set(x.path, [...files.get(x.path) ?? [], x]);
-    return [...files].sort((a, b) => Number(TEST.test(a[0])) - Number(TEST.test(b[0])) || a[0].localeCompare(b[0]));
-  };
+  const total = u.sure.length + u.unsure.length + u.text.length;
+  const lines = [...u.sure, ...u.unsure, ...u.text].reduce((n, x) => n + x.path.length + Math.min(x.text.length, 110) + 10, 0);
+  const whole = lines < room - 300;
   const out2 = [];
+  let dropped = false;
   const show = (list, label) => {
     if (!list.length) return;
-    const files = group(list);
-    const brief = list.filter((x) => !TEST.test(x.path)).length <= 12;
-    out2.push(`  ${label}: ${list.length} line${list.length > 1 ? "s" : ""} in ${files.length} file${files.length > 1 ? "s" : ""}`);
+    const files = /* @__PURE__ */ new Map();
+    for (const x of list) files.set(x.path, [...files.get(x.path) ?? [], x]);
+    const sorted = [...files].sort((a, b) => Number(TEST.test(a[0])) - Number(TEST.test(b[0])) || a[0].localeCompare(b[0]));
+    out2.push(`  ${label}: ${list.length} line${list.length > 1 ? "s" : ""} in ${files.size} file${files.size > 1 ? "s" : ""}`);
     let i2 = 0;
-    for (; i2 < files.length; i2++) {
-      const [path, xs] = files[i2];
-      const defs = store.inFile(path).filter((x) => !FIELDS.has(x.kind) && x.kind !== "variable");
+    for (; i2 < sorted.length; i2++) {
+      const [path, xs] = sorted[i2];
+      const defs = whole ? [] : store.inFile(path).filter((x) => !FIELDS.has(x.kind) && x.kind !== "variable");
       const seen = /* @__PURE__ */ new Set();
-      if (brief && !TEST.test(path)) {
-        const rows = xs.map((x) => `    ${clean(path)}:${x.line}: ${cut(x.text, 120)}`);
-        if ([...out2, ...rows].join("\n").length > room) break;
-        out2.push(...rows);
-        continue;
-      }
-      const at = xs.slice(0, 12).map((x) => {
+      const rows = whole ? [`    ${clean(path)}`, ...xs.map((x) => `      ${x.line}: ${cut(x.text, 110)}`)] : [`    ${clean(path)}: ${xs.slice(0, 12).map((x) => {
         const inside = defs.filter((y) => y.line <= x.line && y.end >= x.line).sort((a, b) => a.end - a.line - (b.end - b.line))[0];
         const tag = inside ? full(inside).split(".").slice(-2).join(".").slice(0, 60) : "";
         if (!tag || seen.has(tag)) return String(x.line);
         seen.add(tag);
         return `${x.line} (${clean(tag)})`;
-      });
-      const row = `    ${clean(path)}: ${at.join(", ")}${xs.length > 12 ? `, +${xs.length - 12} more` : ""}`;
-      if (out2.join("\n").length + row.length > room) break;
-      out2.push(row);
+      }).join(", ")}${xs.length > 12 ? `, +${xs.length - 12} more` : ""}`];
+      if (!whole && xs.length > 12) dropped = true;
+      if ([...out2, ...rows].join("\n").length > room) {
+        dropped = true;
+        break;
+      }
+      out2.push(...rows);
     }
-    if (i2 < files.length) out2.push(`    +${files.length - i2} more files not listed`);
+    if (i2 < sorted.length) out2.push(`    +${sorted.length - i2} more files not listed`);
   };
   show(u.sure, "used by");
   show(u.unsure, "not sure (same name, link unproven)");
-  if (u.other) out2.push(`  left out: ${u.other} lines where the name means something else`);
+  show(u.text, "in comments or strings");
+  if (u.docs.length) out2.push(`  in other files: ${[...new Set(u.docs.map((x) => `${clean(x.path)}:${x.line}`))].slice(0, 8).join(", ")}${u.docs.length > 8 ? `, +${u.docs.length - 8} more` : ""}`);
+  if (u.other) out2.push(`  left out: ${u.other} lines where the name means a different definition`);
   if (u.cut) out2.push("  very common name: the list is incomplete");
-  if (!u.sure.length && !u.unsure.length) out2.push("  no uses found by name; calls built at run time are not visible here");
+  else if (!total && !u.docs.length) out2.push("  no uses found by name; calls built at run time are not visible here");
+  else if (!dropped && u.docs.length <= 8) out2.push(`  This covers every line in the project that contains "${clean(d.name)}", as a whole-word grep would.`);
   return out2;
 }
 function answer(store, prompt) {
@@ -4755,14 +4769,30 @@ ${lines.join("\n")}`;
 }
 function likely(store, prompt, limit = 10) {
   const total = Math.max(1, store.size());
-  const terms = searchWords(prompt).slice(0, 60).map((w) => ({ w, n: store.frequency(w) })).filter((t) => t.n > 0 && t.n < total * 0.15).sort((a, b) => a.n - b.n).slice(0, 14);
+  const terms = searchWords(prompt).slice(0, 60).map((w) => {
+    const q = ftsTerm(w);
+    return { q, n: store.frequency(q) };
+  }).filter((t) => t.n > 0 && t.n < total * 0.15).sort((a, b) => a.n - b.n).slice(0, 14);
   if (terms.length < 2) return [];
   const wantTests = /\btests?\b/i.test(prompt);
-  const rows = store.search(terms.map((t) => `"${t.w}"`).join(" OR "), 60).filter((d) => !FIELDS.has(d.kind)).map((d) => ({ ...d, score: d.score * (TEST.test(d.path) && !wantTests ? 0.4 : TEST.test(d.path) ? 0.7 : 1) })).sort((a, b) => a.score - b.score);
+  const rows = store.search(terms.map((t) => t.q).join(" OR "), 80).map((d) => ({ ...d, score: d.score, hits: 0, mass: 0 }));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  let all = 0;
+  for (const t of terms) {
+    const weight = Math.log(total / t.n);
+    all += weight;
+    for (const id of store.having(t.q, [...byId.keys()])) {
+      const r = byId.get(id);
+      r.hits++;
+      r.mass += weight;
+    }
+  }
+  const best = Math.max(0, ...rows.filter((r) => r.hits >= 2).map((r) => r.mass));
+  const ranked = rows.filter((r) => r.hits >= 2 && (!FIELDS.has(r.kind) || r.end > r.line) && r.mass >= Math.max(best * 0.6, all * 0.2)).map((r) => ({ ...r, score: r.score * (r.mass / all) * (TEST.test(r.path) ? wantTests ? 0.7 : 0.4 : 1) })).sort((a, b) => a.score - b.score);
   const files = /* @__PURE__ */ new Map();
   let count = 0;
-  for (const d of rows) {
-    if (d.score > rows[0].score * 0.45) break;
+  for (const d of ranked) {
+    if (d.score > ranked[0].score * 0.4) break;
     const list = files.get(d.path) ?? [];
     if (list.length >= 3) continue;
     files.set(d.path, [...list, d]);

@@ -5,9 +5,19 @@ import type { Import } from './extract.ts'
 import { git, type DefRow, type Store } from './store.ts'
 
 export interface Use { path: string; line: number; text: string; sure: boolean }
-export interface Uses { sure: Use[]; unsure: Use[]; other: number; cut: boolean }
+export interface Uses {
+  sure: Use[]; unsure: Use[]
+  /** Comments and strings in source files that contain the name. */
+  text: Use[]
+  /** Other files, such as docs, that contain the name. */
+  docs: { path: string; line: number }[]
+  /** Lines where the name means a different definition. */
+  other: number
+  cut: boolean
+}
 
 const MAX_MATCHES = 4000
+const SOURCE = ['*.ts', '*.tsx', '*.mts', '*.cts', '*.js', '*.jsx', '*.mjs', '*.cjs', '*.py']
 // Members that built-in objects also have: `x.map` says nothing about which `map` it is.
 const BUILTIN = new Set(`add all any append apply bind call catch clear close concat copy count delete digest encode decode end entries every
 exec extend filter find finally flat flush forEach format from get has includes index indexOf insert items join keys length map match name next
@@ -135,10 +145,10 @@ export class Linker {
 
   uses(def: DefRow): Uses {
     const top = !def.parent
-    const out: Uses = { sure: [], unsure: [], other: 0, cut: false }
-    const alone = this.store.named(def.name).filter(d => d.kind !== 'field' && d.kind !== 'attribute').length <= 1
-    const raw = git(this.store.root, ['grep', '-zInwF', '--untracked', '--no-color', '-e', def.name, '--',
-      '*.ts', '*.tsx', '*.mts', '*.cts', '*.js', '*.jsx', '*.mjs', '*.cjs', '*.py'], [0, 1])
+    const out: Uses = { sure: [], unsure: [], text: [], docs: this.docs(def.name), other: 0, cut: false }
+    const same = this.store.named(def.name)
+    const alone = same.filter(d => d.kind !== 'field' && d.kind !== 'attribute').length <= 1
+    const raw = git(this.store.root, ['grep', '-zInwF', '--untracked', '--no-color', '-e', def.name, '--', ...SOURCE], [0, 1])
     const byFile = new Map<string, { line: number; text: string }[]>()
     let n = 0
     for (const row of raw.split('\n')) {
@@ -147,17 +157,20 @@ export class Linker {
       if (++n > MAX_MATCHES) { out.cut = true; break }
       byFile.set(path, [...(byFile.get(path) ?? []), { line: Number(line), text }])
     }
-    for (const [path, rows] of byFile) this.sort(def, path, rows, top, alone, out)
+    for (const [path, rows] of byFile) this.sort(def, path, rows, top, alone, same.filter(d => d.path === path && d.id !== def.id), out)
     return out
   }
 
-  private sort(def: DefRow, path: string, rows: { line: number; text: string }[], top: boolean, alone: boolean, out: Uses) {
+  private sort(def: DefRow, path: string, rows: { line: number; text: string }[], top: boolean, alone: boolean, twins: DefRow[], out: Uses) {
     const name = def.name
     const locals = this.imports(path)
     // What the bare name means in this file: this definition, another one, or unknown.
     let bare: 'this' | 'other' | 'unknown' = path === def.path && top ? 'this' : 'unknown'
     const spaces = new Set<string>()
     if (top) for (const i of locals) {
+      // Python: `from package import module` brings in a file, not a name.
+      const file = path.endsWith('.py') && i.imported !== '*' ? this.module(path, i.module.replace(/([^.])$/, '$1.') + i.imported) : undefined
+      if (file) { if (file === def.path) spaces.add(i.local); continue }
       const target = i.module === '.' ? path : this.module(path, i.module)
       if (i.imported === '*' && i.local !== '*') {
         if (target && this.origin(target, name)?.path === def.path) spaces.add(i.local)
@@ -172,7 +185,9 @@ export class Linker {
     for (const r of rows) {
       if (path === def.path && r.line === def.line) continue
       const kind = mention(r.text, name)
-      if (kind === 'none') continue
+      if (kind === 'none') { out.text.push({ path, line: r.line, text: r.text.trim(), sure: false }); continue }
+      // The line that defines another thing with this name. Decorators can put the name a few lines lower.
+      if (kind === 'plain' && twins.some(d => r.line >= d.line && r.line <= d.line + 3 && defines(r.text, name))) { out.other++; continue }
       let sure: boolean | undefined
       if (kind === 'member') {
         const owner = new RegExp(`([\\w$.]+)\\??\\.${escape(name)}(?![\\w$])`).exec(r.text)?.[1] ?? ''
@@ -191,6 +206,11 @@ export class Linker {
     }
   }
 
+  private docs(name: string): { path: string; line: number }[] {
+    const raw = git(this.store.root, ['grep', '-zInwF', '--untracked', '--no-color', '-m', '3', '-e', name, '--', ...SOURCE.map(g => ':!' + g), ':!*.lock', ':!*lock.json', ':!*lock.yaml'], [0, 1])
+    return raw.split('\n').slice(0, 200).flatMap(row => { const [path, line] = row.split('\0'); return path && line ? [{ path, line: Number(line) }] : [] })
+  }
+
   /** Adds the lines that use a definition under another local name. */
   private renamed(path: string, local: string, rows: { line: number; text: string }[]) {
     let text: string
@@ -204,6 +224,9 @@ export class Linker {
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const defines = (line: string, name: string) =>
+  new RegExp(`(^|[\\s*])(def|function|class|const|let|var|type|interface|async|static|get|set|public|private|protected)\\s+\\*?${escape(name)}\\b|^\\s*${escape(name)}\\s*[<(=:]`).test(line)
 
 /** Is the name in this line a plain name, a member (`x.name`), or only inside a comment or a string? */
 export function mention(line: string, name: string): 'plain' | 'member' | 'none' {
