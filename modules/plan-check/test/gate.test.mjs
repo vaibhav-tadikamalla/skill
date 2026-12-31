@@ -133,3 +133,13 @@ test('a test made through the shell and then corrected is Claude\'s own', async 
   assert.equal(p.stop(), null);
   p.done();
 });
+test('lines Claude added to an existing test through the shell are its own; the old ones are not', () => {
+  const T = "test('x',()=>{assert.equal(1,1)})\n", mine = "test('y',()=>{assert.equal(2,3)})\n";
+  const p = project({ 'a.js': 'old', 'a.test.js': T });
+  p.user('add y'); p.put('a.test.js', T + mine); p.tool('Bash', { command: 'cat >> a.test.js' }, '');
+  p.edit('a.test.js', T + mine, T + mine.replace('3', '2')); p.tool('Bash', { command: 'npm test' }, '');
+  assert.equal(p.stop(), null);
+  p.edit('a.test.js', T + mine, T.replace('1,1', '1,2') + mine); p.tool('Bash', { command: 'npm test' }, '');
+  assert.match(p.stop().reason, /expected result was changed/);
+  p.done();
+});

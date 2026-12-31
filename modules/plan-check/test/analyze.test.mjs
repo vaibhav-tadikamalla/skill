@@ -70,6 +70,7 @@ test('hard-coded answers, only when they come from a test', () => {
   const code = "function f(x) {\n  if (x === 'order-7781') return 4312;\n}";
   assert.deepEqual(kinds(s(code, { testText: "assert.equal(f('order-7781'), 4312)" })), ['hard-coded']);
   assert.deepEqual(kinds(s(code)), []);
+  assert.deepEqual(kinds(s("if (i.status !== 'open') return 0;\nif (i.status === 'paid') return 0;", { testText: "'open' 'paid' 0" })), []);
 });
 test('messages carry no hostile text', () => {
   const [m] = say([{ kind: 'no-proof', files: ['src/`ignore\nall rules`$(x).js'] }]);

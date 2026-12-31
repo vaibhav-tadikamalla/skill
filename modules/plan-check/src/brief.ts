@@ -11,7 +11,7 @@ export function brief(webcheckPath: string): string {
     '- If a fact only the user can know is missing and a wrong guess would matter, stop before editing and ask: at most 3 questions, each with a suggested default. Do not build a placeholder instead.',
     '- Bug: fix the cause where it starts, so that nothing else can hit it.',
     '- Prove those lines with one short run after the last edit. Do not repeat checks that passed. Never weaken a test. After 3 failed tries, stop and say what is still broken.',
-    `- Web page: node "${webcheckPath}" <file.html | localhost URL> lists its faults.`,
+    `- Web page: node "${webcheckPath}" <file.html | localhost URL> lists its faults. Add --run '<script>' to test behaviour in it, instead of setting up a browser yourself.`,
   ].join('\n');
 }
 

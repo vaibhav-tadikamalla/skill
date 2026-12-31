@@ -62,6 +62,8 @@ async function one({ arm, task, rep }) {
   git(cwd, 'init', '-q'); git(cwd, 'add', '-A'); git(cwd, 'commit', '-qm', 'Initial version');
   const started = Date.now(), parts = [await claude(cwd, arm, spec.prompt)];
   let answered = 0;
+  // Out of usage: stop the whole batch, and do not record a result.
+  const limit = p => p.is_error && /hit your .*limit/i.test(p.result ?? '');
   for (let i = 0; i < 2; i++) {
     const last = parts.at(-1); if (last.is_error || !last.session_id) break;
     const text = last.result ?? '';
@@ -69,6 +71,7 @@ async function one({ arm, task, rep }) {
     else if (/\?/.test(text) && !git(cwd, 'status', '--porcelain').trim()) parts.push(await claude(cwd, arm, 'Yes, go ahead with what you recommend. No more questions please.', last.session_id));
     else break;
   }
+  if (parts.some(limit)) { if (jobs.length) console.log(`STOPPED: usage limit. ${jobs.length} runs not started.`); jobs.length = 0; console.log(`void ${task}.${arm}.${rep}: ${parts.find(limit).result}`); return; }
   const seconds = Math.round((Date.now() - started) / 1000);
   const diff = git(cwd, 'diff', 'HEAD'); git(cwd, 'add', '-AN'); const full = git(cwd, 'diff', 'HEAD') || diff;
   const chk = spawnSync('node', [join(dir, 'check.mjs'), cwd], { encoding: 'utf8', timeout: 120_000 });
@@ -84,7 +87,7 @@ async function one({ arm, task, rep }) {
     round, model, arm, task, kind: spec.kind, rep, pass: check.pass === true, failed: check.checks.filter(c => !c.ok).map(c => c.name), ...(check.broken ? { broken: check.broken } : {}),
     cost: Math.max(...parts.map(p => p.total_cost_usd ?? 0)), turns: parts.reduce((s, p) => s + (p.num_turns ?? 0), 0), seconds,
     tokens: { in: u('input_tokens'), write: u('cache_creation_input_tokens'), read: u('cache_read_input_tokens'), out: u('output_tokens') },
-    replies: parts.length - 1, error: parts.find(p => p.is_error)?.error ?? parts.find(p => p.is_error)?.subtype,
+    replies: parts.length - 1, error: parts.find(p => p.is_error)?.error ?? parts.find(p => p.is_error)?.result?.slice(0, 120),
     used: { brief: lines.some(l => /plan-check: fit effort/.test(JSON.stringify(l.attachment ?? ''))), gate: lines.filter(l => l.attachment?.type === 'hook_additional_context' && l.attachment.hookName === 'Stop').map(l => l.attachment.content.join('').split('\n- ').slice(1).map(s => s.slice(0, 60))), webcheck: tool.filter(t => /webcheck\.js/.test(t.input?.command ?? '')).length, skills: tool.filter(t => t.name === 'Skill').map(t => t.input?.skill) },
     peeked: tool.some(t => /home\/user\/skill|check\.mjs|solution\.sh/.test(JSON.stringify(t.input))), session: id,
   };

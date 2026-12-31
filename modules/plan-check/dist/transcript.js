@@ -137,7 +137,15 @@ export function readRequest(logPath, cwd, finalMessage) {
         const rel = relative(root || cwd, p);
         if (isAbsolute(rel) || rel.startsWith('..'))
             continue; // scratch files outside the project
-        changes.push({ path: rel, before: mine ? null : old, after: now });
+        // Tests are compared with the last commit, or lines Claude added itself would count as the project's.
+        let was = mine ? null : old;
+        if (was !== null && isTest(rel) && tracked.includes(rel)) {
+            try {
+                was = git(root, 'show', '--no-textconv', '--no-ext-diff', `HEAD:${rel}`);
+            }
+            catch { /* not committed yet */ }
+        }
+        changes.push({ path: rel, before: was, after: now });
         if (now !== null && isCode(p))
             lastChangeAt = Math.max(lastChangeAt, statSync(p).mtimeMs);
     }

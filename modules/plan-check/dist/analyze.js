@@ -36,6 +36,8 @@ function hardCoded(before, after, testText) {
     const re = /\bif\s*\(?[^\n]{0,120}?={2,3}\s*(['"][^'"\n]{2,}['"]|\d{2,}(?:\.\d+)?)\s*\)?\s*:?\s*\{?\s*return\s+(['"][^'"\n]+['"]|-?\d+(?:\.\d+)?)/g;
     const bare = (s) => s.replace(/^['"]|['"]$/g, '');
     for (const m of after.matchAll(re)) {
+        if (/^['"]?(-?\d|true|false|null)?['"]?$/.test(m[2]))
+            continue; // 0, 1, '' and the like are ordinary results
         if (!before.includes(m[0]) && testText.includes(bare(m[1])) && testText.includes(bare(m[2])))
             return true;
     }

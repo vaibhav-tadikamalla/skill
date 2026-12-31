@@ -6,11 +6,17 @@ const page = n => new URL(`./pages/${n}`, import.meta.url).pathname;
 const skip = findChrome() ? false : 'no Chrome here';
 
 test('finds planted faults', { skip }, async () => {
-  const out = (await check(page('bad.html'))).join('\n');
+  const out = (await check(page('bad.html'))).found.join('\n');
   for (const want of ["null (reading 'foo')", 'console error: bad thing', 'GET /api/x -> 404', 'broken image: missing.png', 'field without label: #n', 'label points to a missing field', 'missing section: #gone', 'dead link: nofile.html', '"NaN" is shown', 'no click handler: "Dead"', 'boom is not defined', 'scrolls sideways', 'no viewport']) assert.ok(out.includes(want), `${want}\n---\n${out}`);
   assert.ok(!out.includes('"Fine"'));
 });
-test('quiet on a good page', { skip }, async () => assert.deepEqual(await check(page('good.html')), []));
+test('quiet on a good page', { skip }, async () => assert.deepEqual(await check(page('good.html')), { found: [] }));
+test('runs a script in the page', { skip }, async () => {
+  const run = async s => (await check(page('good.html'), s)).ran;
+  assert.equal(await run("document.querySelector('button').click(); return document.getElementById('t').textContent"), '"okhi"');
+  assert.match(await run('nope()'), /threw: ReferenceError/);
+  assert.equal(await run('1'), 'undefined');
+});
 test('refuses remote sites', async () => {
   await assert.rejects(check('https://example.com/'), /only local/);
   for (const u of ['http://localhost.evil.com/', 'http://127.0.0.1.evil.com/', 'http://localhost@evil.com/']) assert.equal(isLocal(new URL(u)), false, u);
