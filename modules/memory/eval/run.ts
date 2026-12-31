@@ -1,5 +1,5 @@
 // Runs tasks in real Claude Code and checks the result with code.
-//   node eval/run.ts --round r1 --arms builtin,module [--reps 1] [--model haiku] [--only money,times] [--exam] [--crowd] [--dry]
+//   node eval/run.ts --round r1 --arms builtin,module [--reps 1] [--model haiku] [--only money,times] [--exam] [--crowd [--both]] [--dry]
 // One "run" is one chat, that is one claude process. A round may use at most 40.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ const { values: opt } = parseArgs({
   options: {
     round: { type: 'string' }, arms: { type: 'string', default: 'builtin,module' }, reps: { type: 'string', default: '1' },
     model: { type: 'string', default: 'haiku' }, only: { type: 'string' }, exam: { type: 'boolean', default: false },
-    crowd: { type: 'boolean', default: false },
+    crowd: { type: 'boolean', default: false }, both: { type: 'boolean', default: false },
     dry: { type: 'boolean', default: false }, parallel: { type: 'string', default: '8' },
   },
 });
@@ -103,7 +103,9 @@ async function runJob({ task, arm, rep }: Job): Promise<void> {
   mkdirSync(dir);
   mkdirSync(config);
   const label = `${task.id}.${arm}.${opt.model}.${rep}.${base.slice(-6)}`;
-  if (opt.crowd) (arm === 'module' ? crowdModule : crowdBuiltin)(config, dir);
+  if (opt.crowd && arm === 'module') crowdModule(config, dir);
+  // --both: the module comes on top of a built-in memory that is already full, the dearest case.
+  if (opt.crowd && (arm !== 'module' || opt.both)) crowdBuiltin(config, dir);
   const perChat: Chat[] = [];
   for (const [i, messages] of task.chats.entries()) {
     for (const name of readdirSync(dir)) rmSync(join(dir, name), { recursive: true });
@@ -122,9 +124,9 @@ async function runJob({ task, arm, rep }: Job): Promise<void> {
   const log = jsonLines(join(config, 'memory-notes/log.jsonl'));
   const shown = log.filter((l) => l.event === 'UserPromptSubmit').at(-1)?.shown ?? [];
   const projects = join(config, 'projects');
-  const builtin = existsSync(projects) ? readdirSync(projects, { recursive: true }).filter((f) => /memory\/(?!MEMORY).*\.md$/.test(String(f))).length - (opt.crowd && arm !== 'module' ? CROWD : 0) : 0;
+  const builtin = existsSync(projects) ? readdirSync(projects, { recursive: true }).filter((f) => /memory\/(?!MEMORY).*\.md$/.test(String(f))).length - (opt.crowd && (arm !== 'module' || opt.both) ? CROWD : 0) : 0;
   const row = {
-    round: opt.round, at: new Date().toISOString(), task: task.id, kind: task.kind, crowd: opt.crowd, arm, model: opt.model, rep, pass: why === '', why,
+    round: opt.round, at: new Date().toISOString(), task: task.id, kind: task.kind, crowd: opt.crowd, both: opt.both, arm, model: opt.model, rep, pass: why === '', why,
     // What the last chat cost is what a day without teaching costs; "all" includes the chats that taught.
     lastCost: last.cost, allCost: perChat.reduce((n, c) => n + c.cost, 0), last, errors: perChat.map((c) => c.error).filter(Boolean),
     module: { saved: log.reduce((n, l) => n + (l.saved?.length ?? 0), 0), shownInLast: shown.length, shownTaught: shown.filter((id: number) => id > (opt.crowd ? CROWD : 0)).length, failures: log.filter((l) => l.error).length },
