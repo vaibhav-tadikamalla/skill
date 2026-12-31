@@ -51,11 +51,17 @@ function copy(repo) {
   if (existsSync(join(base, repo, 'node_modules'))) symlinkSync(join(base, repo, 'node_modules'), join(dir, 'node_modules'))
   return { root, dir }
 }
-const cleanEnv = dir => ({ PATH: `${join(venv, 'bin')}:${process.env.PATH}`, HOME: process.env.HOME, LANG: 'C.UTF-8', PYTHONPATH: dir, PYTHONDONTWRITEBYTECODE: '1' })
+const cleanEnv = dir => ({ PATH: `${join(venv, 'bin')}:${process.env.PATH}`, HOME: process.env.HOME, LANG: 'C.UTF-8', PYTHONPATH: dir, PYTHONDONTWRITEBYTECODE: '1',
+  // Django's parallel test runner can hang in a container when a worker dies.
+  DJANGO_TEST_PROCESSES: '1' })
 
 function verdict(task, dir, reply, file = 'check.mjs') {
-  const r = spawnSync(process.execPath, [join(task.dir, file)], { cwd: dir, env: { ...cleanEnv(dir), REPLY: reply }, encoding: 'utf8', timeout: 400000 })
-  return { pass: r.status === 0, why: r.status === 0 ? '' : (r.stdout + r.stderr).slice(-600) }
+  return new Promise(done => {
+    const p = spawn(process.execPath, [join(task.dir, file)], { cwd: dir, env: { ...cleanEnv(dir), REPLY: reply }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 400000 })
+    let text = ''
+    p.stdout.on('data', d => text += d); p.stderr.on('data', d => text += d)
+    p.on('close', code => done({ pass: code === 0, why: code === 0 ? '' : text.slice(-600) || `check ended with ${code}` }))
+  })
 }
 
 async function pool(jobs, n) { await Promise.all(Array.from({ length: n }, async () => { while (jobs.length) await jobs.shift()() })) }
@@ -63,10 +69,10 @@ async function pool(jobs, n) { await Promise.all(Array.from({ length: n }, async
 async function verify(set, only) {
   await pool(tasksOf(set).filter(t => !only || t.name === only).map(t => async () => {
     const { root, dir } = copy(t.repo)
-    const before = verdict(t, dir, '')
+    const before = await verdict(t, dir, '')
     const { solve } = await import(join(t.dir, 'solution.mjs'))
     const reply = solve(dir, sh) ?? ''
-    const after = verdict(t, dir, reply)
+    const after = await verdict(t, dir, reply)
     console.log(`${!before.pass && after.pass ? 'good' : 'BAD '} ${t.name}  untouched: ${before.why.split('\n')[0].slice(0, 90)}  solved: ${after.pass ? 'pass' : after.why}`)
     rmSync(root, { recursive: true })
   }), 4)
@@ -119,13 +125,15 @@ async function run(round, o) {
   rmSync(p, { recursive: true, force: true })
   for (const f of ['.claude-plugin', 'hooks', 'dist', 'skills', '.mcp.json']) if (existsSync(join(plugin, f))) cpSync(join(plugin, f), join(p, f), { recursive: true })
   const names = o.tasks?.split(','), arms = o.arms.split(',')
+  const file = join(here, 'results', `${round}.jsonl`), logs = join(work, 'logs', round)
+  // An interrupted round continues: runs that already have a row are not repeated.
+  const have = new Set(existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)).map(r => `${r.task}.${r.arm}.${r.rep}`) : [])
   const jobs = []
   for (const t of tasksOf(o.set)) if (!names || names.includes(t.name)) for (const a of arms) {
     const [arm, reps = o.reps] = a.split(':')
-    for (let rep = 1; rep <= Number(reps); rep++) jobs.push({ t, arm, rep })
+    for (let rep = 1; rep <= Number(reps); rep++) if (!have.has(`${t.name}.${arm}.${rep}`)) jobs.push({ t, arm, rep })
   }
   for (let i = jobs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [jobs[i], jobs[j]] = [jobs[j], jobs[i]] }
-  const file = join(here, 'results', `${round}.jsonl`), logs = join(work, 'logs', round)
   mkdirSync(logs, { recursive: true }); mkdirSync(join(here, 'results'), { recursive: true })
   console.log(`${jobs.length} measured runs`)
   await pool(jobs.map(({ t, arm, rep }) => async () => {
@@ -135,9 +143,9 @@ async function run(round, o) {
     const id = `${t.name}.${arm}.${rep}`
     writeFileSync(join(logs, id + '.jsonl'), out)
     const last = out.trim().split('\n').reverse().map(l => { try { return JSON.parse(l) } catch { return {} } }).find(l => l.type === 'result')
-    const v = last && !last.is_error ? verdict(t, dir, last.result ?? '') : { pass: false, why: 'no result: ' + (last?.result ?? err).slice(-300) }
+    const v = last && !last.is_error ? await verdict(t, dir, last.result ?? '') : { pass: false, why: 'no result: ' + (last?.result ?? err).slice(-300) }
     // A corrected check may sit beside a locked one that turned out wrong; both results are kept.
-    const fixed = existsSync(join(t.dir, 'check-fixed.mjs')) ? verdict(t, dir, last?.result ?? '', 'check-fixed.mjs').pass : v.pass
+    const fixed = existsSync(join(t.dir, 'check-fixed.mjs')) ? (await verdict(t, dir, last?.result ?? '', 'check-fixed.mjs')).pass : v.pass
     const u = last?.usage ?? {}
     const row = { round, task: t.name, kind: t.kind, arm, rep, model: o.model, pass: v.pass, pass_fixed: fixed, cost: last?.total_cost_usd, turns: last?.num_turns, ms: last?.duration_ms, setup_ms: setupMs,
       input: u.input_tokens, cache_write: u.cache_creation_input_tokens, cache_read: u.cache_read_input_tokens, output: u.output_tokens, used: a.used ? a.used(out) : null, ...(v.pass ? {} : { why: v.why.slice(0, 400) }) }
