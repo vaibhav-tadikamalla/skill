@@ -1,18 +1,17 @@
 # State
 
-**Now:** round 3 (40 Haiku runs: hint 2, both 2, plain 1 per dev task). Question: does the map add anything to the hint?
-**Next:** read round 3. If `both` does not clearly beat `hint`, drop the prompt-time map (see the plan in ITERATIONS.md).
-**Best result so far:** round 2, `hint` (fixed text, no map): same-task cost -23% (90% range -38% to -4%) on medium and
-large projects, one run per task only. The map alone: -8%, no clear difference. Target not yet proven.
+**Now:** round 4 (40 Haiku runs: both 2, plain 2, codemap 1 per dev task). It tests approach D: the map gives the code itself.
+**Next:** read round 4 with the plan in ITERATIONS.md. Two approaches (C, then D) failing means: stop and say so.
+**Best result so far:** nothing proven against plain. Round 3, hint and map together: -9% (90% range -21% to +5%).
 Exam tasks not opened to any run.
 
 ## Continue in a new chat
 ```
 cd modules/code-map && ./scripts/fetch-sources.sh && npm ci --ignore-scripts && npm run build && npm test
 export EVAL_WORK=/some/large/folder && node eval/run.mjs setup && node eval/run.mjs verify dev
-node eval/report.mjs r3 && node eval/report.mjs --fixed r3
-# if round 3 is incomplete (fewer than 40 rows in eval/results/r3.jsonl), this runs only the missing ones:
-node eval/run.mjs run r3 --arms hint:2,both:2,plain:1 --jobs 4
+node eval/report.mjs r4 && node eval/report.mjs --fixed r4
+# if round 4 is incomplete (fewer than 40 rows in eval/results/r4.jsonl), this runs only the missing ones:
+node eval/run.mjs run r4 --arms both:2,plain:2,codemap:1 --jobs 4
 ```
 
 ## Open problems

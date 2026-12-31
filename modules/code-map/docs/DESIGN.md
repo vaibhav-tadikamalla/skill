@@ -21,6 +21,12 @@ linked through imports, and a search by plain words. Risk: more code, and an ind
 **Choice: C, with A and B kept as rivals in the test.** Only C can help when the prompt describes a behaviour
 in plain words, and only C can separate same-named symbols.
 
+**D. Give the code, not the places (added after round 3).** Same index and hook as C, but the answer holds the source of
+the definition and the lines around each caller, read from disk at that moment. Three rounds with C gave no proven gain:
+Claude knew where to look and still spent steps reading. C returned places only because we believed Claude must read a
+file before editing it. The logs of rounds 2 and 3 show that is false: 49 of 49 edits to files not opened before worked.
+Risk: a wrong guess now costs more tokens. D is wrong if it does not beat plain in two rounds.
+
 **What would prove C wrong**
 - B or A gets within 5 points of C's saving on the development tasks: ship the simpler one.
 - C does not lower the cost of finished tasks after three rounds: adoption was not the problem.
@@ -45,10 +51,10 @@ re-read those that differ. A file changed within 2 seconds of being indexed is a
 mtime may not show a second edit. Line text shown to Claude comes from the file on disk, not the index.
 If the check takes too long, say nothing.
 
-**What it returns.** At most about 900 tokens:
-- a code name in the prompt: where it is defined (file, line range, signature) and who uses it, by file;
-- plain words only: the best few definitions, with line ranges.
-Locations rather than source, because Claude must read a file before it can edit it.
+**What it returns.** At most 8,500 characters, about 2,300 tokens (Claude Code cuts hook text at 10,000 characters):
+- a code name in the prompt: its source, who uses it by file, and the code around callers when they are few;
+- plain words only: the best few definitions with their source and where they are used.
+Long bodies are cut, and the cut is stated.
 
 **Honest about doubt.** A use is "sure" when the file defines the name or imports it from the defining file,
 following re-exports. `x.name()` with an unknown `x` is listed as "name match, not sure". Lookups such as
@@ -70,6 +76,7 @@ Python. Built with esbuild into `dist/`, which is committed. No network use at r
 
 ## Security
 
-File contents are data. Names and paths are shown with control characters removed and lengths capped. The
+File contents are data. The shown code is the same text Claude would get by reading the file, so it adds no new
+way in, but it does arrive without Claude asking for it. Names and paths are shown with control characters removed and lengths capped. The
 answer is labelled as search results. Links that leave the project are not followed. Files that git ignores
 are not indexed, which keeps most secret files out. Commands are run without a shell.

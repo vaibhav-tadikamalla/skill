@@ -3,7 +3,9 @@ import type { DefRow, Store } from './store.ts'
 import { Linker, type Use } from './uses.ts'
 import { ftsTerm, searchWords } from './words.ts'
 
-export const BUDGET_CHARS = 5000
+// Claude Code cuts hook text at 10,000 characters.
+export const BUDGET_CHARS = 8500
+const BODY_LINES = 50, BODY_CHARS = 2600
 const TEST = /(^|\/)(tests?|__tests__|__mocks__|spec|specs|e2e|fixtures|testing|benchmarks?|examples?)\/|(^|\/)(test_[^/]*|conftest)\.py$|[._-](test|spec)\.[^/]+$/
 const FIELDS = new Set(['field', 'attribute'])
 
@@ -22,6 +24,8 @@ export function codeNames(prompt: string): string[] {
 const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ')
 const cut = (s: string, n: number) => { const c = clean(s); return c.length > n ? c.slice(0, n - 1) + '…' : c }
 const span = (d: DefRow) => `${clean(d.path)}:${d.line}${d.end > d.line ? `-${d.end}` : ''}`
+// Tabs stay: Claude copies this text into edits.
+const codeLine = (s: string) => { const c = s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' '); return c.length > 240 ? c.slice(0, 239) + '…' : c }
 const full = (d: DefRow) => d.parent ? `${d.parent}.${d.name}` : d.name
 
 function resolve(store: Store, name: string, paths: string[]): DefRow[] {
@@ -38,12 +42,49 @@ function resolve(store: Store, name: string, paths: string[]): DefRow[] {
   return main.length ? main : hits
 }
 
+/** Numbered source lines, read from disk now. Cut at `room` characters. */
+function source(linker: Linker, path: string, from: number, to: number, room = BODY_CHARS): string[] {
+  let text: string[]
+  try { text = linker.read(path).split('\n') } catch { return [] }
+  const out: string[] = []
+  const last = Math.min(to, from + BODY_LINES - 1, text.length)
+  for (let n = Math.max(1, from); n <= last; n++) {
+    const row = `${n}\t${codeLine(text[n - 1]!)}`
+    if ((room -= row.length + 1) < 0) break
+    out.push(row)
+  }
+  const shown = from + out.length - 1
+  if (out.length && shown < Math.min(to, text.length)) out.push(`(cut: goes on to line ${to})`)
+  return out
+}
+
+const isImport = (t: string) => /^(import|from|export\s*[{*])\b|^export\s*[{*]|\brequire\(/.test(t)
+
+function enclosing(store: Store, x: Use): DefRow | undefined {
+  return store.inFile(x.path).filter(y => !FIELDS.has(y.kind) && y.kind !== 'variable' && y.line <= x.line && y.end >= x.line).sort((a, b) => (a.end - a.line) - (b.end - b.line))[0]
+}
+
+/** The code around a few use lines of one file, nearby ones joined. */
+function around(linker: Linker, xs: Use[]): string[] {
+  const out: string[] = []
+  const lines = [...new Set(xs.map(x => x.line))].sort((a, b) => a - b)
+  for (let i = 0; i < lines.length; i++) {
+    const from = lines[i]! - 2
+    while (i + 1 < lines.length && lines[i + 1]! - lines[i]! <= 6) i++
+    out.push(...source(linker, xs[0]!.path, Math.max(1, from), lines[i]! + 3, 1500))
+  }
+  return out
+}
+
 function useLines(linker: Linker, store: Store, d: DefRow, room: number): string[] {
   const u = linker.uses(d)
   const total = u.sure.length + u.unsure.length + u.text.length
   const lines = [...u.sure, ...u.unsure, ...u.text].reduce((n, x) => n + x.path.length + Math.min(x.text.length, 110) + 10, 0)
   // Shown whole when it fits, so nobody has to search again. Otherwise line numbers only.
   const whole = lines < room - 300
+  // A caller outside the tests is shown with the code around it, when there are few of them.
+  const near = [...u.sure, ...u.unsure].filter(x => !TEST.test(x.path) && !isImport(x.text))
+  const wide = whole && near.length <= 10 && lines + near.length * 260 < room - 300
   const out: string[] = []
   let dropped = false
   const show = (list: Use[], label: string) => {
@@ -57,7 +98,8 @@ function useLines(linker: Linker, store: Store, d: DefRow, room: number): string
       const [path, xs] = sorted[i]!
       const defs = whole ? [] : store.inFile(path).filter(x => !FIELDS.has(x.kind) && x.kind !== 'variable')
       const seen = new Set<string>()
-      const rows = whole ? [`    ${clean(path)}`, ...xs.map(x => `      ${x.line}: ${cut(x.text, 110)}`)] : [`    ${clean(path)}: ${xs.slice(0, 12).map(x => {
+      const some = wide ? xs.filter(x => near.includes(x)) : []
+      const rows = whole ? [`    ${clean(path)}`, ...xs.filter(x => !some.includes(x)).map(x => `      ${x.line}: ${cut(x.text, 110)}`), ...(some.length ? around(linker, some) : [])] : [`    ${clean(path)}: ${xs.slice(0, 12).map(x => {
         const inside = defs.filter(y => y.line <= x.line && y.end >= x.line).sort((a, b) => (a.end - a.line) - (b.end - b.line))[0]
         const tag = inside ? full(inside).split('.').slice(-2).join('.').slice(0, 60) : ''
         if (!tag || seen.has(tag)) return String(x.line)
@@ -96,18 +138,20 @@ export function answer(store: Store, prompt: string): string {
     const block: string[] = []
     for (const d of defs.slice(0, 4)) block.push(`- ${d.kind} ${clean(full(d))} at ${span(d)}: ${cut(d.sig, 140)}`)
     if (defs.length > 4) block.push(`  +${defs.length - 4} more definitions with this name`)
-    if (defs.length <= 2) for (const d of defs)
+    if (defs.length <= 2) for (const d of defs) {
+      if (d.end > d.line) block.push(...source(linker!, d.path, d.line, d.end))
       block.push(...useLines(linker!, store, d, (left - block.join('\n').length) / (shown.length - i) / defs.length))
+    }
     lines.push(...block)
     left -= block.join('\n').length
   })
-  if (!found.length) lines.push(...likely(store, prompt))
+  if (!found.length) lines.push(...likely(store, prompt, new Linker(store)))
   if (!lines.length) return ''
-  return `Code map: a search of this project run just now, checked against the files on disk. Line numbers are current.\n${lines.join('\n')}`
+  return `Code map: a search of this project run just now, checked against the files on disk. Line numbers and code are the current file contents.\n${lines.join('\n')}`
 }
 
 /** Best definitions for a prompt that names no code. Silent unless several different words agree. */
-export function likely(store: Store, prompt: string, limit = 10): string[] {
+export function likely(store: Store, prompt: string, linker: Linker, limit = 10): string[] {
   const total = Math.max(1, store.size())
   const terms = searchWords(prompt).slice(0, 60)
     .map(w => { const q = ftsTerm(w); return { q, n: store.frequency(q) } })
@@ -126,18 +170,34 @@ export function likely(store: Store, prompt: string, limit = 10): string[] {
   }
   const best = Math.max(0, ...rows.filter(r => r.hits >= 2).map(r => r.mass))
   const ranked = rows.filter(r => r.hits >= 2 && (!FIELDS.has(r.kind) || r.end > r.line) && r.mass >= Math.max(best * 0.6, all * 0.2))
-    .map(r => ({ ...r, score: r.score * (r.mass / all) * (TEST.test(r.path) ? (wantTests ? 0.7 : 0.4) : 1) }))
+    .map(r => ({ ...r, score: r.score * (r.mass / all) * (TEST.test(r.path) ? (wantTests ? 0.7 : 0.4) : 1) * (/^(type|interface)$/.test(r.kind) ? 0.5 : 1) }))
     .sort((a, b) => a.score - b.score)
-  const files = new Map<string, DefRow[]>()
-  let count = 0
+  const picked: DefRow[] = []
   for (const d of ranked) {
-    if (d.score > ranked[0]!.score * 0.4) break
-    const list = files.get(d.path) ?? []
-    if (list.length >= 3) continue
-    files.set(d.path, [...list, d])
-    if (++count >= limit) break
+    if (d.score > ranked[0]!.score * 0.4 || picked.length >= limit) break
+    const near = picked.filter(x => x.path === d.path)
+    // A class and its own method would show the same code twice.
+    if (near.length < 3 && !near.some(x => (x.line <= d.line && x.end >= d.end) || (d.line <= x.line && d.end >= x.end))) picked.push(d)
   }
-  if (!count) return []
-  return ['Best word matches for this request (may be wrong), by file:',
-    ...[...files].map(([path, ds]) => `- ${clean(path)}: ${ds.sort((a, b) => a.line - b.line).map(d => `${cut(full(d), 60)} ${d.line}-${d.end}`).join(', ')}`)]
+  if (!picked.length) return []
+  const out = ['Best word matches for this request (may be wrong), best first:']
+  let left = BUDGET_CHARS - 400
+  picked.forEach((d, i) => {
+    const block = [`- ${d.kind} ${cut(full(d), 80)} at ${span(d)}`]
+    // The best few come with their code and the places that use them; the rest are only named.
+    if (i < 5) block.push(...source(linker, d.path, d.line, d.end, 1800))
+    if (i < 3) {
+      const u = linker.uses(d)
+      const near = u.sure.filter(x => !TEST.test(x.path) && !isImport(x.text) && !(x.path === d.path && x.line >= d.line && x.line <= d.end))
+      if (near.length && !u.cut) block.push('  used at:', ...near.slice(0, 6).map(x => { const f = enclosing(store, x); return `    ${clean(x.path)}:${x.line}${f ? ` (in ${cut(full(f), 60)})` : ''}: ${cut(x.text, 110)}` }), ...(near.length > 6 ? [`    +${near.length - 6} more`] : []))
+      // Used in one or two places only: what happens there is probably part of the answer.
+      if (near.length <= 2 && !u.cut) for (const f of new Map(near.map(x => enclosing(store, x)).filter(f => f && f.id !== d.id && !picked.includes(f)).map(f => [f!.id, f!])).values())
+        if (f.end - f.line < BODY_LINES * 2) block.push(`  code of ${cut(full(f), 80)} at ${span(f)}`, ...source(linker, f.path, f.line, f.end, 2200))
+    }
+    const text = block.join('\n')
+    if (text.length + 1 > left) { block.length = 1; if (block[0]!.length + 1 > left) return }
+    out.push(...block)
+    left -= block.join('\n').length + 1
+  })
+  return out
 }

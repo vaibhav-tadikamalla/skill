@@ -125,7 +125,24 @@ test('finds code from plain words, by several agreeing words', async () => {
   })
   try {
     await p.store.refresh()
-    assert.match(answer(p.store, 'What stops a webhook that keeps failing past the threshold?'), /src\/hook\.ts: disableWebhook 2-2/)
+    assert.match(answer(p.store, 'What stops a webhook that keeps failing past the threshold?'), /disableWebhook at src\/hook\.ts:2\n2\texport function disableWebhook/)
+  } finally { p.done() }
+})
+
+test('shows the code of a definition and around its callers exactly as on disk', async () => {
+  const p = project({
+    'src/a.ts': 'export function load(id: string) {\n\tif (!id) return null\n\treturn id\n}\n',
+    'src/b.ts': "import { load } from './a'\n\nexport function show() {\n\tconst x = load('1')\n\treturn x ?? 'none'\n}\n",
+  })
+  try {
+    await p.store.refresh()
+    const a = answer(p.store, 'change `load`')
+    assert.ok(a.includes('2\t\tif (!id) return null'), a)
+    assert.ok(a.includes("4\t\tconst x = load('1')\n5\t\treturn x ?? 'none'"), a)
+    // Changed on disk: the shown code changes with it.
+    p.write('src/a.ts', 'export function load(id: string) {\n\treturn id + "new"\n}\n')
+    await p.store.refresh()
+    assert.match(answer(p.store, 'change `load`'), /id \+ "new"/)
   } finally { p.done() }
 })
 

@@ -7,6 +7,8 @@ fails a correct solution that also adds a test for the old call style. The locke
 |---|---|---|---|---|---|
 | 1 | First version: prompt hook, definitions index, live grep for uses. 40 runs, Haiku: plain 2, codemap 2, codegraph 1 per task | Starting point | see below | baseline | Claude searches again when the list may be incomplete |
 | 2 | Fuller answers: every use line is shown and the answer says the list is complete. Also tested approach A, a fixed text with no map. Haiku: plain 2, codemap 2, hint 1 per task | In round 1 Claude searched again after the map had answered | see below | map not proven; round 3 tests it against the hint | Steps cost more than searching. Knowing every caller does not help if each is edited alone |
+| 3 | Hint and map together, against each alone. Haiku: hint 2, both 2, plain 1 per task | Round 2 suggested the hint alone is enough | see below | map kept, no proven gain over plain | A one-run result can vanish: the hint went from -23% to +4% |
+| 4 | Approach D: the map returns the code itself, not only places | Reading steps remained; 49 of 49 edits to files not opened before worked, so the code need not be read first | running | | |
 
 ## Round 1 detail
 - Medium and large: codemap 12/14 passed, plain 11/14. Cost per finished task -17%.
@@ -39,3 +41,25 @@ Medium and large projects, corrected checks (locked checks in brackets):
 hint 2, both 2 (hint and map), plain 1 per task = 40 Haiku runs.
 - If `both` is not clearly cheaper than `hint`, the map is not worth its code, and the prompt-time map is dropped.
 - `hint` must also cost no more on the small project.
+
+## Round 3 detail
+Medium and large projects, same-task cost, 90% range, compared inside this round only:
+
+| Comparison | Difference | Range |
+|---|---|---|
+| hint against plain | +4% | -10% to +19%: no clear difference |
+| hint and map against plain | -9% | -21% to +5%: no clear difference |
+| hint and map against hint | -12% | -22% to -2% |
+
+- Passed: plain 7/7, hint 14/14, both 13/14 on the locked checks (14/14 corrected).
+- Small project: hint -10%, both -12%, both inside the noise. No sign of extra cost.
+- The gain of the hint in round 2 did not repeat. It was one run per task, mostly luck.
+- By the plan written before the runs, the map stays: with it, the hint is clearly cheaper than without it.
+- Pooling rounds 2 and 3 gives -17% (-27% to -5%) for both against plain, but most of those plain runs come from
+  another round with slightly different settings, so this is not claimed.
+- Three rounds have now passed with no proven gain over plain, so the approach changes (D in DESIGN.md).
+
+## Round 4 plan (written before the runs)
+both 2 (hint and the new map), plain 2, codemap 1 (the new map alone) per task = 40 Haiku runs.
+- Gain only if both ranges of `both` against `plain`, inside this round, are below zero.
+- If `codemap` alone does as well as `both`, the hint is removed.
