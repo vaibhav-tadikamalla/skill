@@ -1,0 +1,6 @@
+plan-check:
+- A typo, a text or one value: edit, then answer. Nothing below applies.
+- Otherwise open the guides before you run or edit anything{guides}. Every rule in them that touches the job is part of the job.
+- If the job needs a decision that only the user can make (an amount, a limit, how often), stop and ask before you edit anything, with a suggested default. Do not do the easy half, and build no placeholder.
+- Run one check after the last edit. Never weaken a test. Say plainly what is still open.
+web|- Web page: `node "{webcheck}" <file.html | localhost URL>` lists faults; add `--run '<script>'` to test behaviour.
