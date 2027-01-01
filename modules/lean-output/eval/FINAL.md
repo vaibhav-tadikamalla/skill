@@ -1,0 +1,38 @@
+# Final improvement round: plan, written before any run
+
+Today's version: 0.2.0, commit 6558b40 (local tag `lean-output-v0.2.0`; GitHub refused the tag push from this session). It stays shipped unless the new one passes.
+
+## Pass rule (decided before the first run)
+The new version passes the exam only if all of these hold. Sides: plain, `old+400` (today), `new+400`, ponytail. 5 tasks in `final/`, Sonnet, 2 runs each, 40 runs.
+1. It passes at least as many tasks as plain.
+2. Its test quality is at least that of today's version: planted faults caught by the run's own tests (`quality.py`), all runs of e1-e4 added up. 33 faults, so 66 per side.
+3. It is cheaper than today's version and cheaper than ponytail, and both 90% intervals are fully below zero. If one is not, we write "no clear difference" and it does not pass.
+The goal of 40% against plain is reported on its own. Behaviour the task does not name (12 probes, 24 per side), added test lines and reply length are reported too, but do not decide.
+The `e` tasks are not used for development. No check changes after the first exam run.
+
+## Exam projects, not used before
+marshmallow (MIT, af53a62) and express (MIT, 2b40687). `selftest.py` shows that each check fails on the untouched project and passes on our reference solution. `quality.py --selftest` shows that the given tests see none of the planted faults.
+
+## What recorded runs say (no new runs; w2, per run of today's version, $0.193)
+First request $0.030, later cache writes $0.080, cache reads $0.020, output $0.063 (of it 2.4k thinking tokens).
+With our rules Claude never used Read on a whole file or `cat` on a big one in w2. What is left: 0.8 outputs over 300 lines per run, all from `sed -n` with many ranges. So a hook that only looks at Read and cat would never act for us on Sonnet.
+
+## Five ideas not tried here, ranked by expected gain
+| # | Idea | Expected gain for us | Try? |
+|---|---|---|---|
+| 1 | Cache writes at the 5-minute price (`promptCacheTtl: "5m"`). The runs paid the 1-hour price: 4.0 instead of 2.5 per million. | about -21%, but a pause over 5 minutes writes the whole chat again | yes, by calculation and a live test of a pause |
+| 2 | One line that asks for short thinking | about -5% | yes |
+| 3 | Small edits instead of scripts that repeat old code | about -3% | no |
+| 4 | Remove rarely used tools from the start | 2 to 5%, but takes features away | no |
+| 5 | Fold long comments in printed code | about -2% (counted on recorded runs) | no, too small to measure with our budget |
+
+## Development: at most 80 Haiku runs, used tasks r1-r5, 2 runs each
+| Round | Sides | Runs |
+|---|---|---|
+| F1 | old, short (JOIN set), quality (short + test line + reply line), guard (quality + hook) | 40 |
+| F2 | think (the best of F1 + idea 2) | 10 |
+| long | one chat with 6 requests: 2 before and 2 after a fix, each counted as 6 runs | 24 |
+| pause | live test of idea 1 | 2 |
+
+Haiku differs from Sonnet, and 10 runs per side are noisy. So: a change that costs passes goes out, a hook that does not lower the cost goes out, and a rule line stays only if it brings what it was written for.
+Hook retries: a second call for the same file or command after the hook acted.

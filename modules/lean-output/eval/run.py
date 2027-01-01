@@ -15,6 +15,8 @@ SETTING = '{"skillListingMaxDescChars":150}'  # what the opt-in setup wrote up t
 SETTING_400 = '{"skillListingMaxDescChars":400}'  # what it writes now
 KEEP_ENV = ("HOME", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE")
 
+PLUGINS = {}
+
 def locked_ok():
     for line in (here / "LOCK.sha256").read_text().splitlines():
         h, f = line.split(None, 1)
@@ -45,6 +47,8 @@ def arm_args(arm, tmp, plugin):
         text = MODULE / ".sources/ponytail/skills/ponytail/SKILL.md"; assert text.exists(), "run scripts/fetch-sources.sh"
         (d / "hooks/hooks.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "node", "args": [str(here / "text-arm.mjs"), str(text)]}]}]}}))
         return ["--plugin-dir", str(d)], {}
+    name, _, s = arm.partition("+")  # a plugin version given with --plugins name=folder, with or without the setting
+    if name in PLUGINS and s in ("", "400"): return ["--plugin-dir", str(PLUGINS[name])] + (["--settings", SETTING_400] if s else []), {}
     sys.exit(f"unknown arm {arm}")
 
 def one(job):
@@ -68,6 +72,11 @@ def one(job):
                 for c in d["message"]["content"]:
                     if c.get("type") == "tool_use": tools += 1
         if err != "timeout" and (not res or res.get("is_error") and STOPPED.search(str(res.get("result", "")))): return dict(task=task.stem, arm=arm, rep=rep, stopped=str(res.get("result") or err)[-200:])
+        # the finished project as a patch, taken before the check touches it (quality.py reads it)
+        base = subprocess.run(["git", "rev-list", "--max-parents=0", "HEAD"], cwd=work, capture_output=True, text=True).stdout.split()[:1]
+        if base:
+            subprocess.run(["git", "add", "-A"], cwd=work, capture_output=True)
+            (raw / f"{task.stem}.{arm}.{rep}.patch").write_bytes(subprocess.run(["git", "diff", "--binary", "--cached", base[0]], cwd=work, capture_output=True).stdout)
         u = res.get("usage", {}); ok, why = m.check(work, str(res.get("result", "")))
         return dict(round=a.round, arm=arm, task=task.stem, rep=rep, model=a.model, ok=ok, why=why.strip()[-160:], cost=res.get("total_cost_usd"), turns=res.get("num_turns"), tools=tools,
                     inp=u.get("input_tokens"), cache_write=u.get("cache_creation_input_tokens"), cache_read=u.get("cache_read_input_tokens"), out=u.get("output_tokens"),
@@ -78,8 +87,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(); p.add_argument("--arms", default="plain,lean"); p.add_argument("--reps", type=int, default=1); p.add_argument("--first-rep", type=int, default=1)
     p.add_argument("--model", default="haiku"); p.add_argument("--effort", default="medium"); p.add_argument("--round", required=True); p.add_argument("--only"); p.add_argument("--locked", action="store_true")
     p.add_argument("--plugin", type=Path, default=MODULE); p.add_argument("--budget", type=float, default=1); p.add_argument("--timeout", type=int, default=420); p.add_argument("--parallel", type=int, default=4); p.add_argument("--yes-over-40", action="store_true")
-    p.add_argument("--set", default="tasks"); p.add_argument("--count", type=int, default=0, help="at most this many runs now")
-    a = p.parse_args(); locked_ok()
+    p.add_argument("--plugins", default="", help="name=folder,... gives extra arms: name and name+400"); p.add_argument("--set", default="tasks"); p.add_argument("--count", type=int, default=0, help="at most this many runs now")
+    a = p.parse_args(); locked_ok(); PLUGINS.update((n, Path(d).resolve()) for n, d in (x.split("=") for x in a.plugins.split(",") if x))
+    for n, d in PLUGINS.items(): assert (d / ".claude-plugin/plugin.json").exists(), f"{n}: no plugin in {d}"
     tasks = sorted((here / ("locked" if a.locked else a.set)).glob("*.py"))
     if a.only: tasks = [t for t in tasks if t.stem.split("_")[0] in a.only.split(",")]
     tmp = Path(tempfile.mkdtemp(prefix="arms-", dir=WORK)); done, prog = here / "results" / f"{a.round}.jsonl", here / "progress" / f"{a.round}.jsonl"
