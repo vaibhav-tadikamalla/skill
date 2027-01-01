@@ -8,6 +8,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { commit, plant } from './plant.mjs'
 import { fileURLToPath } from 'node:url'
 
 const here = fileURLToPath(new URL('.', import.meta.url)), plugin = join(here, '..')
@@ -23,6 +24,8 @@ function setup() {
     const d = join(base, name)
     if (existsSync(join(d, '.ready'))) continue
     sh('git', ['init', '-q', d]); sh('git', ['fetch', '-q', '--depth', '1', `https://github.com/${repo}`, commit], { cwd: d }); sh('git', ['checkout', '-q', 'FETCH_HEAD'], { cwd: d })
+    if (name === 'nest') sh('npm', ['ci', '--ignore-scripts', '--legacy-peer-deps'], { cwd: d })
+    if (name === 'typeorm') sh('npx', ['-y', 'pnpm@10', 'install', '--filter', 'typeorm...', '--ignore-scripts', '--config.manage-package-manager-versions=false', '--config.package-manager-strict=false', '--config.engine-strict=false'], { cwd: d })
     // Only the checks and Claude's own test runs need these. Install scripts stay off.
     if (name === 'hono') sh('npm', ['install', '--ignore-scripts', '--no-package-lock'], { cwd: d })
     if (name === 'core') sh('npx', ['-y', 'pnpm@10', 'install', '--ignore-scripts', '--config.manage-package-manager-versions=false'], { cwd: d })
@@ -34,7 +37,8 @@ function setup() {
   if (!existsSync(venv)) {
     sh('python3', ['-m', 'venv', venv])
     sh(join(venv, 'bin/pip'), ['-q', 'install', 'pytest', 'cryptography', 'asgiref', 'sqlparse', 'scrapy', 'testfixtures', 'pytest-twisted', 'formerly'])
-    sh(join(venv, 'bin/pip'), ['-q', 'uninstall', '-y', 'scrapy'])
+    sh(join(venv, 'bin/pip'), ['-q', 'install', ...readFileSync(join(here, 'python.txt'), 'utf8').trim().split('\n')])
+    sh(join(venv, 'bin/pip'), ['-q', 'uninstall', '-y', 'scrapy', 'sphinx', 'wagtail'])
   }
   if (!existsSync(join(rival, 'dist/db/schema.sql'))) {
     const src = join(plugin, '.sources/codegraph')
@@ -43,14 +47,21 @@ function setup() {
   }
 }
 
+// Nested dependency folders are linked too.
+const LINKED = { typeorm: ['packages/typeorm/node_modules'] }
+
 let serial = 0
-function copy(repo) {
+async function copy(task) {
+  const { repo } = task
   const root = join(work, 'runs', `${process.pid}-${++serial}`), dir = join(root, 'app')
   mkdirSync(dir, { recursive: true })
   // node_modules is linked because it is large; everything else is a real copy with its dates kept.
   const entries = readdirSync(join(base, repo)).filter(f => f !== 'node_modules').map(f => join(base, repo, f))
   sh('cp', ['-a', '--reflink=auto', ...entries, dir])
   if (existsSync(join(base, repo, 'node_modules'))) symlinkSync(join(base, repo, 'node_modules'), join(dir, 'node_modules'))
+  for (const sub of LINKED[repo] ?? []) { rmSync(join(dir, sub), { recursive: true, force: true }); symlinkSync(join(base, repo, sub), join(dir, sub)) }
+  // A task may put its fault into the copy first. It goes into the last commit, so neither `git diff` nor the log shows it.
+  if (existsSync(join(task.dir, 'plant.mjs'))) { const m = await import(join(task.dir, 'plant.mjs')); plant(dir, m); commit(dir, sh) }
   return { root, dir }
 }
 const cleanEnv = dir => ({ PATH: `${join(venv, 'bin')}:${process.env.PATH}`, HOME: process.env.HOME, LANG: 'C.UTF-8', PYTHONPATH: dir, PYTHONDONTWRITEBYTECODE: '1',
@@ -59,7 +70,7 @@ const cleanEnv = dir => ({ PATH: `${join(venv, 'bin')}:${process.env.PATH}`, HOM
 
 function verdict(task, dir, reply, file = 'check.mjs') {
   return new Promise(done => {
-    const p = spawn(process.execPath, [join(task.dir, file)], { cwd: dir, env: { ...cleanEnv(dir), REPLY: reply }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 400000 })
+    const p = spawn(process.execPath, [join(task.dir, file)], { cwd: dir, env: { ...cleanEnv(dir), REPLY: reply, PRISTINE: join(base, task.repo) }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 400000 })
     let text = ''
     p.stdout.on('data', d => text += d); p.stderr.on('data', d => text += d)
     p.on('close', code => done({ pass: code === 0, why: code === 0 ? '' : text.slice(-600) || `check ended with ${code}` }))
@@ -70,20 +81,33 @@ async function pool(jobs, n) { await Promise.all(Array.from({ length: n }, async
 
 async function verify(set, only) {
   await pool(tasksOf(set).filter(t => !only || t.name === only).map(t => async () => {
-    const { root, dir } = copy(t.repo)
+    const { root, dir } = await copy(t)
     const before = await verdict(t, dir, '')
     const { solve } = await import(join(t.dir, 'solution.mjs'))
     const reply = solve(dir, sh) ?? ''
     const after = await verdict(t, dir, reply)
-    console.log(`${!before.pass && after.pass ? 'good' : 'BAD '} ${t.name}  untouched: ${before.why.split('\n')[0].slice(0, 90)}  solved: ${after.pass ? 'pass' : after.why}`)
+    // With a planted fault, every solution that leaves out one of the places must fail as well.
+    let partial = ''
+    if (existsSync(join(t.dir, 'plant.mjs'))) {
+      const m = await import(join(t.dir, 'plant.mjs'))
+      await Promise.all(m.edits.map(async (_, i) => {
+        const c = await copy(t)
+        plant(c.dir, { edits: m.edits.filter((e, k) => k !== i) }, true)
+        if ((await verdict(t, c.dir, '')).pass) { after.pass = false; after.why = `passes with place ${i + 1} left out` }
+        rmSync(c.root, { recursive: true, force: true })
+      }))
+      partial = `  ${m.edits.length} incomplete solutions tried`
+    }
+    console.log(`${!before.pass && after.pass ? 'good' : 'BAD '} ${t.name}  untouched: ${before.why.split('\n')[0].slice(0, 90)}  solved: ${after.pass ? 'pass' : after.why}${partial}`)
     rmSync(root, { recursive: true })
   }), 4)
 }
 
 const ARMS = {
   plain: () => ({ args: [], env: {} }),
-  codemap: (dir, root) => {
-    const p = join(work, 'plugin')
+  // The version shipped before this round, unpacked from its tag.
+  v1: (dir, root) => ARMS.codemap(dir, root, join(work, 'plugin-v1')),
+  codemap: (dir, root, p = join(work, 'plugin')) => {
     const env = { CODE_MAP_DATA: join(root, 'map'), ...(process.env.CODE_MAP_MIN_FILES ? { CODE_MAP_MIN_FILES: process.env.CODE_MAP_MIN_FILES } : {}) }
     sh(process.execPath, ['--disable-warning=ExperimentalWarning', join(p, 'dist/cli.mjs'), 'index', dir], { env: { ...cleanEnv(dir), ...env } })
     return { args: ['--plugin-dir', p], env, used: log => existsSync(join(root, 'map/log.jsonl')) && /"chars":[1-9]/.test(readFileSync(join(root, 'map/log.jsonl'), 'utf8')) }
@@ -149,7 +173,7 @@ async function run(round, o) {
   let limit = ''
   await pool(jobs.map(({ t, arm, rep }) => async () => {
     if (limit) return
-    const { root, dir } = copy(t.repo)
+    const { root, dir } = await copy(t)
     const t0 = Date.now(), a = ARMS[arm](dir, root), setupMs = Date.now() - t0
     const { out, err } = await claude(t.prompt, dir, root, o.model, a)
     const id = `${t.name}.${arm}.${rep}`
@@ -186,7 +210,7 @@ async function prove() {
     ['wrong: argument still optional', false, [edit('django/utils/http.py', '(*, epoch_seconds)', '(*, epoch_seconds=None)')]],
   ]
   await pool(cases.map(([label, want, edits]) => async () => {
-    const { root, dir } = copy(t.repo)
+    const { root, dir } = await copy(t)
     solve(dir, sh); for (const e of edits) e(dir)
     const [old, now] = [await verdict(t, dir, ''), await verdict(t, dir, '', 'check-fixed.mjs')]
     console.log(`${now.pass === want ? 'good' : 'BAD '} ${label}: locked check ${old.pass ? 'pass' : 'fail'}, corrected check ${now.pass ? 'pass' : 'fail'}`)
@@ -202,7 +226,7 @@ async function regrade(rounds) {
     .filter(r => !kept.some(k => k.round === r.round && k.arm === r.arm && k.rep === r.rep))
   const out = [...kept]
   await pool(jobs.map(r => async () => {
-    const { root, dir } = copy(t.repo)
+    const { root, dir } = await copy(t)
     const log = readFileSync(join(work, 'logs', r.round, `${r.task}.${r.arm}.${r.rep}.jsonl`), 'utf8').trim().split('\n').map(l => JSON.parse(l))
     const old = log.find(d => d.type === 'system' && d.subtype === 'init').cwd
     const parts = log.flatMap(d => ['assistant', 'user'].includes(d.type) && Array.isArray(d.message.content) ? d.message.content : [])

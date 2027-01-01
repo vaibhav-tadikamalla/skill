@@ -1,0 +1,5 @@
+{
+  "repo": "wagtail",
+  "kind": "twin",
+  "prompt": "The public API lists images from a collection that sits inside a private collection. Only images directly in the private collection are hidden. Nothing from a private collection, at any depth below it, may be given out by the API to someone without access. Find the cause and fix it completely."
+}

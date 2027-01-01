@@ -1,0 +1,5 @@
+{
+  "repo": "sphinx",
+  "kind": "twin",
+  "prompt": "The settings that control the extra indices can be True, False or a list of index names such as `['py-modindex']`. Since the last release a list acts just like True: every index is written, also the ones that are not in the list. We saw it in the PDF output. Find the cause and fix it completely."
+}

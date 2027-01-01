@@ -1,0 +1,5 @@
+{
+  "repo": "django",
+  "kind": "callers",
+  "prompt": "Our site runs on HTTPS. After logging in with `?next=http://our-host/path`, the user is sent to the plain http address. A redirect target that comes from the request must never take a user of an HTTPS page to http; such a target must be treated like any other unsafe one. Find the cause and fix it completely."
+}

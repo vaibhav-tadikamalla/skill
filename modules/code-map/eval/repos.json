@@ -6,5 +6,8 @@
   "scrapy": ["scrapy/scrapy", "686e4eb6b65b1a3507141a6592f6bdffa7b14576"],
   "nest": ["nestjs/nest", "916bf6b4071fd869977e566ea4a78a8410bdd0d8"],
   "wagtail": ["wagtail/wagtail", "3578701d17427a0b19f4c676fe7019162434cf52"],
-  "core": ["vuejs/core", "c1031d139e39c0fded91ce4a8bb71c7d2b07c5ae"]
+  "core": ["vuejs/core", "c1031d139e39c0fded91ce4a8bb71c7d2b07c5ae"],
+  "sphinx": ["sphinx-doc/sphinx", "456bf308c6fdf530a7f3e03098462470381bca93"],
+  "typeorm": ["typeorm/typeorm", "965f18cc5f2ba32d470857fbe398e3272d782178"],
+  "ansible": ["ansible/ansible", "89219f0982e82dfcdc2b47c58cd5d3f49ac37c44"]
 }

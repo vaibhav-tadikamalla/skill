@@ -32,3 +32,5 @@ export const answer = () => {
   }
   fail('no JSON in the reply')
 }
+/** Puts the project's own version of these test files back, including tests that were removed for the task. */
+export const restore = (...files) => { for (const f of files) writeFileSync(f, readFileSync(`${process.env.PRISTINE}/${f}`, 'utf8')) }

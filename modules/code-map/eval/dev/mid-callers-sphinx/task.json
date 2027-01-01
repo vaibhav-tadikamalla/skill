@@ -1,0 +1,5 @@
+{
+  "repo": "sphinx",
+  "kind": "callers",
+  "prompt": "Make the `prefix` and `term` arguments of `sphinx.util.nodes.make_id` keyword-only: `make_id(env, document, *, prefix='', term=None)`. Fix every caller in the code and in the tests."
+}
