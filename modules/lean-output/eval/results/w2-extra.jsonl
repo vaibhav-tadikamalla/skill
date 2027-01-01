@@ -1,0 +1,40 @@
+{"run": "r1_click_aliases.lean+400.1", "ok": true, "reply": 532, "tests": 105, "src": 86, "probe": false}
+{"run": "r1_click_aliases.lean+400.2", "ok": true, "reply": 388, "tests": 73, "src": 68, "probe": false}
+{"run": "r1_click_aliases.plain.1", "ok": true, "reply": 1711, "tests": 127, "src": 116, "probe": false}
+{"run": "r1_click_aliases.plain.2", "ok": true, "reply": 1503, "tests": 137, "src": 114, "probe": true}
+{"run": "r1_click_aliases.ponytail.1", "ok": true, "reply": 1379, "tests": 94, "src": 86, "probe": true}
+{"run": "r1_click_aliases.ponytail.2", "ok": true, "reply": 875, "tests": 80, "src": 70, "probe": false}
+{"run": "r1_click_aliases.set400.1", "ok": true, "reply": 1389, "tests": 141, "src": 116, "probe": true}
+{"run": "r1_click_aliases.set400.2", "ok": true, "reply": 1715, "tests": 128, "src": 113, "probe": true}
+{"run": "r2_click_regressions.lean+400.1", "ok": true, "reply": 603, "tests": 0, "src": 6}
+{"run": "r2_click_regressions.lean+400.2", "ok": true, "reply": 537, "tests": 0, "src": 4}
+{"run": "r2_click_regressions.plain.1", "ok": true, "reply": 1095, "tests": 0, "src": 4}
+{"run": "r2_click_regressions.plain.2", "ok": true, "reply": 820, "tests": 0, "src": 4}
+{"run": "r2_click_regressions.ponytail.1", "ok": true, "reply": 795, "tests": 0, "src": 4}
+{"run": "r2_click_regressions.ponytail.2", "ok": true, "reply": 842, "tests": 0, "src": 6}
+{"run": "r2_click_regressions.set400.1", "ok": true, "reply": 1115, "tests": 0, "src": 4}
+{"run": "r2_click_regressions.set400.2", "ok": true, "reply": 1025, "tests": 0, "src": 4}
+{"run": "r3_commander_requires.lean+400.1", "ok": true, "reply": 221, "tests": 148, "src": 97, "lint": true}
+{"run": "r3_commander_requires.lean+400.2", "ok": true, "reply": 336, "tests": 116, "src": 90, "lint": true}
+{"run": "r3_commander_requires.plain.1", "ok": true, "reply": 1545, "tests": 173, "src": 104, "lint": true}
+{"run": "r3_commander_requires.plain.2", "ok": true, "reply": 1479, "tests": 199, "src": 100, "lint": true}
+{"run": "r3_commander_requires.ponytail.1", "ok": true, "reply": 1039, "tests": 144, "src": 75, "lint": true}
+{"run": "r3_commander_requires.ponytail.2", "ok": true, "reply": 1164, "tests": 138, "src": 82, "lint": true}
+{"run": "r3_commander_requires.set400.1", "ok": true, "reply": 1557, "tests": 165, "src": 97, "lint": true}
+{"run": "r3_commander_requires.set400.2", "ok": true, "reply": 1167, "tests": 200, "src": 113, "lint": true}
+{"run": "r4_commander_reports.lean+400.1", "ok": true, "reply": 425, "tests": 63, "src": 9, "lint": true, "probe": true}
+{"run": "r4_commander_reports.lean+400.2", "ok": true, "reply": 492, "tests": 57, "src": 9, "lint": false, "probe": true}
+{"run": "r4_commander_reports.plain.1", "ok": true, "reply": 1954, "tests": 93, "src": 15, "lint": true, "probe": true}
+{"run": "r4_commander_reports.plain.2", "ok": true, "reply": 1710, "tests": 81, "src": 3, "lint": true, "probe": false}
+{"run": "r4_commander_reports.ponytail.1", "ok": true, "reply": 1330, "tests": 44, "src": 3, "lint": true, "probe": false}
+{"run": "r4_commander_reports.ponytail.2", "ok": true, "reply": 1310, "tests": 56, "src": 8, "lint": true, "probe": true}
+{"run": "r4_commander_reports.set400.1", "ok": true, "reply": 1521, "tests": 99, "src": 9, "lint": true, "probe": true}
+{"run": "r4_commander_reports.set400.2", "ok": true, "reply": 1875, "tests": 75, "src": 12, "lint": true, "probe": true}
+{"run": "r5_commander_describe.lean+400.1", "ok": true, "reply": 463, "tests": 124, "src": 143, "lint": true, "probe": true}
+{"run": "r5_commander_describe.lean+400.2", "ok": true, "reply": 471, "tests": 105, "src": 145, "lint": true, "probe": false}
+{"run": "r5_commander_describe.plain.1", "ok": true, "reply": 1522, "tests": 238, "src": 240, "lint": true, "probe": true}
+{"run": "r5_commander_describe.plain.2", "ok": true, "reply": 1851, "tests": 248, "src": 178, "lint": true, "probe": true}
+{"run": "r5_commander_describe.ponytail.1", "ok": true, "reply": 1279, "tests": 173, "src": 109, "lint": true, "probe": false}
+{"run": "r5_commander_describe.ponytail.2", "ok": true, "reply": 1274, "tests": 142, "src": 142, "lint": true, "probe": true}
+{"run": "r5_commander_describe.set400.1", "ok": true, "reply": 1505, "tests": 212, "src": 205, "lint": true, "probe": true}
+{"run": "r5_commander_describe.set400.2", "ok": true, "reply": 1255, "tests": 200, "src": 189, "lint": true, "probe": true}

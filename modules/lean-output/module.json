@@ -9,8 +9,9 @@
     "SubagentStart"
   ],
   "always_on_tokens": 430,
-  "always_on_tokens_note": "measured: extra tokens in the first request (Haiku, rules v4). After the opt-in setup a session starts about 1,480 tokens smaller than plain.",
+  "always_on_tokens_note": "measured: rules only, +428 on Haiku and +430 on Sonnet in the first request. With the optional setup at its shipped limit of 400, a session starts 701 tokens smaller than plain (Haiku 19,167 against 19,868; Sonnet 18,968 against 19,673). The older 1,480 was for limit 150, no longer used.",
   "commands": [
     "/lean-output:setup on|off|status (typed by the user, not in the skill list)"
-  ]
+  ],
+  "measured": "limit 400, Sonnet, real work: -34.9% cost [-38.4, -31.2], 10/10 passed on both sides; the setup alone: no clear difference. See docs/RESULT.md."
 }

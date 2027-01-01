@@ -7,8 +7,8 @@ A Claude Code plugin that finishes the same coding work for less. Needs Node 22 
     claude plugin marketplace add ./modules/lean-output
     claude plugin install lean-output@lean-output
 
-Then, once, inside Claude Code: `/lean-output:setup on`. This shortens the skill list that every session starts with.
-All skills still work, but Claude may choose one by itself less often. `/lean-output:setup off` puts the old value back.
+That is all you need. Optional: `/lean-output:setup on` inside Claude Code shortens the skill list that every session starts with (limit 400 characters per skill).
+On real work it gave no clear extra saving, and Claude then no longer starts some skills by itself. `/lean-output:setup off` puts the old value back.
 
 ## What it does
 
@@ -17,21 +17,23 @@ All skills still work, but Claude may choose one by itself less often. `/lean-ou
 
 ## Measured
 
-`claude -p`, fresh folder each run, same model and tasks, checks run code. Cost is the list price Claude Code reports.
+`claude -p`, fresh folder each run, same model and tasks, hidden checks run code. Cost is the list price Claude Code reports. Ranges are 90%.
 
-| Runs | Cost against plain Claude Code | Passed |
-|---|---|---|
-| Haiku, 8 tasks, 48 runs against 72 plain | **-20.5%** (90% interval -24.0 to -16.6) | 48/48 and 72/72 |
-| Sonnet, same 8 tasks, 16 against 16 | **-23.9%** (-28.2 to -18.8) | 16/16 and 16/16 |
-| Sonnet, 4 locked tasks, 4 against 4 | **-24.7%** (one run each, only a hint) | 4/4 and 4/4 |
+| What | Limit used | Cost | Passed |
+|---|---|---|---|
+| **Real work**, Sonnet, 5 tasks in 2 public projects, rules + setting against plain | **400 (shipped)** | **-34.9%** (-38.4 to -31.2) | 10/10 and 10/10 |
+| Same, the rules' own part | 400 on both sides | -33.0% (-36.1 to -29.7) | 10/10 and 10/10 |
+| Same, the setting's own part | 400 | -2.9% (-7.6 to +2.1, no clear difference) | 10/10 and 10/10 |
+| Small tasks, Haiku, rules only | none | -8.6% (-12.8 to -4.0) | 32/32 and 48/48 |
+| Small tasks, Haiku, rules + setting | 150 (old, no longer shipped) | -20.5% (-24.0 to -16.6) | 48/48 and 72/72 |
+| Small tasks, Sonnet, rules + setting | 150 (old, no longer shipped) | -23.9% (-28.2 to -18.8) | 16/16 and 16/16 |
 
-All of these are **with** the setup step. Rules alone on Haiku: -8.6% (-12.8 to -4.0). The setup setting alone: -7.5% (-16.5 to +2.0, unclear).
-
-**Limits.** The tasks are small (3 to 8 requests). The setup saving is a fixed amount per session, so in long sessions its share is smaller. Long sessions, Opus and real projects are not tested.
+**The price:** Claude wrote fewer tests and its final replies said less about choices and limits. Small tasks with 400, long chats and Opus are not tested.
+Full numbers: `docs/RESULT.md`.
 
 ## Switch off
 
 `LEAN_OUTPUT=off` stops the rules; `/lean-output:setup off` undoes the setting. Or `claude plugin disable lean-output@lean-output`.
 If the hook fails for any reason, it prints nothing and Claude carries on as usual.
 
-Details: `docs/DESIGN.md`, `docs/ITERATIONS.md`, `docs/COMPARISON.md`, `docs/REVIEW.md`. Tests: `npm install && npm test`.
+Joining with other modules: `docs/JOIN.md`. Details: `docs/DESIGN.md`, `docs/ITERATIONS.md`, `docs/COMPARISON.md`, `docs/REVIEW.md`. Tests: `npm install && npm test`.

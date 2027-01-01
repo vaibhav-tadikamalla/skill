@@ -42,8 +42,8 @@ C is the reserve approach if A and B fail.
 ## Changed after measuring
 
 - The rules moved from "be brief" to a workflow with few requests (round 2). That is where the module's own saving comes from.
-- Added in round 6: `/lean-output:setup`, typed by the user. It writes `skillListingMaxDescChars: 150` to the user's settings,
-  which shortens Claude Code's own start-up skill list by about 1,900 tokens. It is opt-in because it is the user's file,
-  and it has a price: Claude sees shorter skill descriptions and may pick a skill by itself less often. Not tested.
+- Added in round 6: `/lean-output:setup`, typed by the user. It shortens Claude Code's own start-up skill list. First with limit 150 (1,905 tokens less on Haiku),
+  since v0.2 with 400 (1,133 tokens less), because 150 made Claude pick the right skill less often (8/20 against 24/40; with 400 18/30).
+  It is opt-in: it is the user's file, 400 still hides one skill, and on real work it gave no clear saving.
 - The trimming hook was **deleted**: it fired 0 times in the 100 runs with the final rules, because Claude already sends noisy output to a file.
   So approach A plus the setup is what remains. The original output is kept in that log file, by rule and not by force.
