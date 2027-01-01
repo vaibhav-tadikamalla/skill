@@ -4,10 +4,11 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { answer } from './lookup.ts'
+import { Seen } from './session.ts'
 import { dataDir, projectRoot, sourceFiles, Store } from './store.ts'
 
 // Below this many source files plain search is cheaper.
-const MIN_FILES = Number(process.env.CODE_MAP_MIN_FILES || 60)
+const MIN_FILES = Number(process.env.CODE_MAP_MIN_FILES || 400)
 // More changed files than this are indexed in the background instead of making the user wait.
 const INLINE_FILES = 300
 
@@ -49,7 +50,10 @@ async function main() {
   const input = await stdin()
   const root = projectRoot(input.cwd ?? process.cwd())
   if (!root || sourceFiles(root).length < MIN_FILES) return log('off', { cmd, root })
+  const seen = new Seen(typeof input.session_id === 'string' ? input.session_id : undefined)
   if (cmd === 'start') {
+    // After these the earlier text is gone from the chat.
+    if (input.source !== 'resume') seen.clear()
     if (input.source !== 'compact' && input.source !== 'clear') background(root)
     return process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: HINT } }))
   }
@@ -58,8 +62,9 @@ async function main() {
   if (/^\s*[/<]/.test(prompt)) return
   const store = new Store(root)
   if (!(await store.refresh(INLINE_FILES))) { background(root); return log('not ready', { root }) }
-  const text = answer(store, prompt)
+  const text = answer(store, prompt, seen)
   store.close()
+  seen.save()
   log('prompt', { root, chars: text.length, ms: Date.now() - started })
   if (text) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } }))
 }

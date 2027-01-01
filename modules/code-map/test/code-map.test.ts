@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { extract } from '../src/extract.ts'
 import { answer, BUDGET_CHARS, codeNames } from '../src/lookup.ts'
+import { Seen } from '../src/session.ts'
 import { projectRoot, Store } from '../src/store.ts'
 import { Linker, mention } from '../src/uses.ts'
 import { searchWords, words } from '../src/words.ts'
@@ -245,4 +246,29 @@ test('the hook adds context, and stays quiet when small, off or broken', () => {
       assert.equal(r.status, 0); assert.equal(r.stdout, ''); assert.equal(r.stderr, '')
     }
   } finally { p.done(); rmSync(data, { recursive: true }) }
+})
+
+test('a chat is not shown the same code twice, and gets only what changed', async () => {
+  const body = (x: string) => `export function load(id: string) {\n  const first = id.trim()\n  ${x}\n  return first\n}\n`
+  const p = project({ 'src/a.ts': body('const second = 1'), 'src/b.ts': "import { load } from './a'\n\nexport const x = load('1')\n" })
+  try {
+    await p.store.refresh()
+    const seen = new Seen()
+    const ask = async () => { await p.store.refresh(); return answer(p.store, 'change `load`', seen) }
+    assert.match(await ask(), /const first = id\.trim/)
+    assert.equal(await ask(), '')
+    p.write('src/a.ts', body('const second = 2'))
+    const changed = await ask()
+    assert.match(changed, /3\t  const second = 2/)
+    assert.match(changed, /1 line shown above is no longer there/)
+    assert.doesNotMatch(changed, /const first/)
+    p.write('src/a.ts', body('const second = 1'))
+    assert.match(await ask(), /const second = 1/)
+    p.write('src/b.ts', "import { load } from './a'\n\nexport const x = load('1')\nexport const y = load('2')\n")
+    const more = await ask()
+    assert.match(more, /load\('2'\)/)
+    assert.doesNotMatch(more, /const first/)
+    seen.clear()
+    assert.match(await ask(), /const first = id\.trim/)
+  } finally { p.done() }
 })
