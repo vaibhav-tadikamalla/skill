@@ -40,3 +40,7 @@ Hook retries: a second call for the same file or command after the hook acted.
 ## Notes during the round
 - 1 Haiku run was used for a live look at the hook (`dev/probe.py`): Read was narrowed, `cat` was stopped once and ran when sent again. So 77 runs are planned, not 76.
 - On recorded w2 runs the hook would act 0.8 times per run of today's version and 2.8 times per plain run (`dev/guard_dry.py`).
+- After 20 of the 40 F1 runs: the hook was called on every step but never acted, because Haiku does not print in bulk (`dev/guard_dry.py f1`: 0 per run). On Haiku the side `guard` is a second copy of `quality`. The last batch leaves it out to save runs.
+- Same moment: the three short sides cost about a third more than today's version, with many more requests. So the lines about few responses work on Haiku. New plan for F2: `batch` (quality + one line that groups steps, worded so that it does not conflict with plan-check) and `think` (batch + idea 2), 10 runs each.
+- To pay for that, the long chat is one run before and one after the fix (12 instead of 24).
+- A run stopped by the time limit is counted with its real cache tokens and the mean output of that task, not as $0 (`dev/summary.py`).
