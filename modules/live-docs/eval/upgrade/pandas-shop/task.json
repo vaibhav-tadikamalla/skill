@@ -1,0 +1,13 @@
+{
+  "id": "pandas-shop",
+  "ecosystem": "py",
+  "libraries": {
+    "pandas": 3
+  },
+  "behaviours": {
+    "text": true,
+    "chart_time": true,
+    "empty_sizes": false
+  },
+  "prompt": "Upgrade pandas to version 3 in this project and make sure everything still works. Nothing should change for the people who use the reports."
+}

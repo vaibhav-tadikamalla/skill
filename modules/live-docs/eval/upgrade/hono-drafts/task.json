@@ -1,0 +1,12 @@
+{
+  "id": "hono-drafts",
+  "ecosystem": "js",
+  "libraries": {
+    "hono": 5
+  },
+  "behaviours": {
+    "signed_in": true,
+    "no_draft_yet": false
+  },
+  "prompt": "Upgrade hono to version 5 and check that the API still works the same. The mobile app depends on it."
+}

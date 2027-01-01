@@ -1,0 +1,13 @@
+{
+  "name": "app",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "commander": "14.0.3",
+    "bignumber.js": "9.3.1"
+  }
+}
