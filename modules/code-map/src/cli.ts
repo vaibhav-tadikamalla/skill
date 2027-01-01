@@ -17,7 +17,9 @@ const INLINE_FILES = 300
 const HINT = `Notes on cost in this environment: every step sends the whole conversation again, so a few larger steps cost less than many small ones.
 - One search pattern can look for several names at once, and several files or line ranges can be read in the same step.
 - When the same mechanical edit is needed in many files, one script (sed, perl or python) followed by one look at \`git diff\` replaces reading and editing each file.
-- Search results and files already shown above are still valid and do not need a second look.`
+- Search results and files already shown above are still valid and do not need a second look.
+- Tests: run only those of the code you changed, once, after formatting. Keep the output: \`cmd > /tmp/test.log 2>&1; tail -5 /tmp/test.log\`. To see more, search that file instead of running the tests again.
+- Who uses a function, class or constant: \`node "${fileURLToPath(import.meta.url)}" uses NAME [NAME...]\` lists every caller. Useful once the cause of a bug is known: the fix may be needed in other callers or copies too.`
 
 const log = (event: string, data: Record<string, unknown> = {}) => {
   try {

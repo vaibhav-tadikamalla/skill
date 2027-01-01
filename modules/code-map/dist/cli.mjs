@@ -4274,7 +4274,7 @@ function ftsTerm(word) {
 }
 
 // src/store.ts
-var SCHEMA = 1;
+var SCHEMA = 2;
 var MAX_BYTES = 512 * 1024;
 var RACY_MS = 2e3;
 var dataDir = () => process.env.CODE_MAP_DATA || process.env.CLAUDE_PLUGIN_DATA || join2(homedir(), ".cache", "code-map");
@@ -4300,6 +4300,7 @@ function projectRoot(cwd) {
     return void 0;
   }
 }
+var hash = (b) => createHash("sha1").update(b).digest("base64");
 var IGNORED = /(^|\/)(node_modules|vendor|third_party|dist|build|out|coverage|\.next)\/|\.min\.[cm]?js$|\.d\.ts$/;
 function sourceFiles(root) {
   const all = git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).split("\0");
@@ -4324,27 +4325,49 @@ var Store = class {
   create() {
     this.db.exec(`BEGIN IMMEDIATE;
       DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS defs; DROP TABLE IF EXISTS search;
-      CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT UNIQUE, size INT, mtime REAL, seen REAL, imports TEXT);
+      CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT UNIQUE, size INT, mtime REAL, seen REAL, hash TEXT, imports TEXT);
       CREATE TABLE defs(id INTEGER PRIMARY KEY, file INT, name TEXT, kind TEXT, parent TEXT, line INT, end INT, sig TEXT);
       CREATE INDEX defs_name ON defs(name); CREATE INDEX defs_file ON defs(file);
       CREATE VIRTUAL TABLE search USING fts5(name, path, doc, body, content='', contentless_delete=1, tokenize='porter unicode61');
       PRAGMA user_version=${SCHEMA}; COMMIT`);
   }
+  hashOf(path) {
+    try {
+      return hash(readFileSync(join2(this.root, path)));
+    } catch {
+      return "";
+    }
+  }
   /** Files that differ from the index. Costs one stat per source file. */
   pending() {
     const known = /* @__PURE__ */ new Map();
-    for (const r of this.db.prepare("SELECT id, path, size, mtime, seen FROM files").all()) known.set(r.path, r);
-    const changed = [], files = [];
+    for (const r of this.db.prepare("SELECT id, path, size, mtime, seen, hash FROM files").all()) known.set(r.path, r);
+    const changed = [], files = [], settled = [];
     for (const path of sourceFiles(this.root)) {
       const st = lstatSync(join2(this.root, path), { throwIfNoEntry: false });
       if (!st?.isFile() || st.size > MAX_BYTES) continue;
       files.push(path);
       const k = known.get(path);
       known.delete(path);
-      if (!k || k.size !== st.size || k.mtime !== st.ctimeMs || k.seen - k.mtime < RACY_MS)
-        changed.push({ path, size: st.size, mtime: st.ctimeMs });
+      if (!k || k.size !== st.size || k.mtime !== st.ctimeMs) changed.push({ path, size: st.size, mtime: st.ctimeMs });
+      else if (k.seen - k.mtime < RACY_MS) {
+        const seen = Date.now();
+        if (this.hashOf(path) === k.hash) settled.push({ id: k.id, seen });
+        else changed.push({ path, size: st.size, mtime: st.ctimeMs });
+      }
     }
     this.files = files;
+    if (settled.length) try {
+      const set = this.db.prepare("UPDATE files SET seen=? WHERE id=?");
+      this.db.exec("BEGIN IMMEDIATE");
+      for (const s of settled) set.run(s.seen, s.id);
+      this.db.exec("COMMIT");
+    } catch {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {
+      }
+    }
     return { changed, gone: [...known.values()].map((k) => k.id) };
   }
   /** Brings the index up to date. Returns false, changing nothing, when more than `limit` files differ. */
@@ -4356,10 +4379,10 @@ var Store = class {
     for (const c of changed) {
       const seen = Date.now();
       try {
-        const text2 = readFileSync(join2(this.root, c.path), "utf8");
-        facts.push({ ...c, seen, ...await extract(c.path, text2) });
+        const bytes = readFileSync(join2(this.root, c.path)), text2 = bytes.toString("utf8");
+        facts.push({ ...c, seen, hash: hash(bytes), ...await extract(c.path, text2) });
       } catch {
-        facts.push({ ...c, seen, defs: [], imports: [] });
+        facts.push({ ...c, seen, hash: "", defs: [], imports: [] });
       }
     }
     const db = this.db;
@@ -4367,7 +4390,7 @@ var Store = class {
     const dropSearch = db.prepare("DELETE FROM search WHERE rowid IN (SELECT id FROM defs WHERE file=?)");
     const dropDefs = db.prepare("DELETE FROM defs WHERE file=?");
     const dropFile = db.prepare("DELETE FROM files WHERE id=?");
-    const addFile = db.prepare("INSERT INTO files(path,size,mtime,seen,imports) VALUES(?,?,?,?,?)");
+    const addFile = db.prepare("INSERT INTO files(path,size,mtime,seen,hash,imports) VALUES(?,?,?,?,?,?)");
     const addDef = db.prepare("INSERT INTO defs(file,name,kind,parent,line,end,sig) VALUES(?,?,?,?,?,?,?)");
     const addSearch = db.prepare("INSERT INTO search(rowid,name,path,doc,body) VALUES(?,?,?,?,?)");
     const drop = (id) => {
@@ -4381,7 +4404,7 @@ var Store = class {
       for (const f of facts) {
         const old = oldId.get(f.path);
         if (old) drop(old.id);
-        const id = addFile.run(f.path, f.size, f.mtime, f.seen, JSON.stringify(f.imports)).lastInsertRowid;
+        const id = addFile.run(f.path, f.size, f.mtime, f.seen, f.hash, JSON.stringify(f.imports)).lastInsertRowid;
         const pathWords = words(f.path);
         for (const d of f.defs) {
           const row = addDef.run(id, d.name, d.kind, d.parent, d.line, d.end, d.sig).lastInsertRowid;
@@ -5191,7 +5214,9 @@ var INLINE_FILES = 300;
 var HINT = `Notes on cost in this environment: every step sends the whole conversation again, so a few larger steps cost less than many small ones.
 - One search pattern can look for several names at once, and several files or line ranges can be read in the same step.
 - When the same mechanical edit is needed in many files, one script (sed, perl or python) followed by one look at \`git diff\` replaces reading and editing each file.
-- Search results and files already shown above are still valid and do not need a second look.`;
+- Search results and files already shown above are still valid and do not need a second look.
+- Tests: run only those of the code you changed, once, after formatting. Keep the output: \`cmd > /tmp/test.log 2>&1; tail -5 /tmp/test.log\`. To see more, search that file instead of running the tests again.
+- Who uses a function, class or constant: \`node "${fileURLToPath2(import.meta.url)}" uses NAME [NAME...]\` lists every caller. Useful once the cause of a bug is known: the fix may be needed in other callers or copies too.`;
 var log = (event, data = {}) => {
   try {
     mkdirSync3(dataDir(), { recursive: true, mode: 448 });
