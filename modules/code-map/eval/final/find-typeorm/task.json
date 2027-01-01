@@ -1,0 +1,5 @@
+{
+  "repo": "typeorm",
+  "kind": "find",
+  "prompt": "We cache query results in the database table (`cache: { duration: 1000 }`). Results keep coming from the cache long after the second has passed, and are only fetched again much later. Find the cause and fix it."
+}

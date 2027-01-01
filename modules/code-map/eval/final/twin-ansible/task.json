@@ -1,0 +1,5 @@
+{
+  "repo": "ansible",
+  "kind": "twin",
+  "prompt": "With `hash_behaviour = merge`, giving a host the same dictionary variable twice from inventory (first `{a: 1}`, then `{b: 2}`) leaves only the second one. Dictionary variables set through the inventory must be combined following the `hash_behaviour` setting; other values are still replaced. Find the cause and fix it completely."
+}

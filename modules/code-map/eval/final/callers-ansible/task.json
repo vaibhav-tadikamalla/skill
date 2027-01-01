@@ -1,0 +1,5 @@
+{
+  "repo": "ansible",
+  "kind": "callers",
+  "prompt": "Make the `recursive` and `list_merge` arguments of `ansible.utils.vars.merge_hash` keyword-only: `merge_hash(x, y, *, recursive=True, list_merge='replace')`. Fix every caller in the code and in the tests."
+}

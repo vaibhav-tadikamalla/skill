@@ -16,7 +16,7 @@ const work = process.env.EVAL_WORK || join(tmpdir(), 'code-map-eval')
 const base = join(work, 'base'), venv = join(work, 'venv'), rival = join(work, 'codegraph')
 const repos = JSON.parse(readFileSync(join(here, 'repos.json'), 'utf8'))
 const sh = (cmd, args, opt = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 1e9, ...opt })
-const tasksOf = set => readdirSync(join(here, set)).map(name => ({ name, set, dir: join(here, set, name), ...JSON.parse(readFileSync(join(here, set, name, 'task.json'), 'utf8')) }))
+const tasksOf = set => readdirSync(join(here, set)).filter(n => !n.includes('.')).map(name => ({ name, set, dir: join(here, set, name), ...JSON.parse(readFileSync(join(here, set, name, 'task.json'), 'utf8')) }))
 
 function setup() {
   mkdirSync(base, { recursive: true })

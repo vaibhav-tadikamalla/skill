@@ -1,0 +1,5 @@
+{
+  "repo": "typeorm",
+  "kind": "callers",
+  "prompt": "The two boolean arguments of `DateUtils.mixedDateToDate` are easy to mix up. Replace them with one optional options object: `mixedDateToDate(mixedDate, { toUtc, useMilliseconds } = {})`, with the same defaults as now (`toUtc` false, `useMilliseconds` true). The behaviour of every driver must stay the same. Update every caller."
+}

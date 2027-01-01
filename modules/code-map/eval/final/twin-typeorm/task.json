@@ -1,0 +1,5 @@
+{
+  "repo": "typeorm",
+  "kind": "twin",
+  "prompt": "Raw conditions with a colon in the text break on MySQL. `where(\"start > '10:30:00' AND id = :id\", { id: 1 })` is sent as `start > '10??' AND id = ?`, with extra undefined values in the parameter list. Text after a colon that is not the name of a given parameter must stay as it is. Find the cause and fix it completely."
+}
