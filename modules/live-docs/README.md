@@ -3,8 +3,8 @@
 Claude learned your libraries at an older version. live-docs watches the code Claude writes and, only when that code
 behaves differently in the version **you have installed**, adds one short note so Claude can correct it.
 
-> **Optional.** In our tests (72 runs on Haiku) plain Claude Code passed every task without it, so most people do not need it.
-> It may help where Claude cannot run its code, but that is not tested. See `docs/RESULT.md`.
+> **Dropped. Do not use it in the bundle.** In our tests plain Claude Code did this job without help: 36 of 36 coding tasks and 23 of 24
+> library upgrades. The code stays here as a record. See `docs/RESULT.md`.
 
 - **Silent otherwise.** No text is added to chats that do not need it.
 - **Exact version.** Read from the installed package or the lock file. If the version is not known exactly, it stays silent.

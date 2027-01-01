@@ -1,16 +1,17 @@
 # State
 
-**Finished.** Verdict: OPTIONAL, leave it out of the default set. See RESULT.md.
+**Finished. Verdict: DROP.** See RESULT.md and JOIN.md.
 
-**Result:** round 1 and round 2 on Haiku, 72 runs: plain 36/36, live-docs 36/36. The target is not reached. Plain passed more than 90%, so the owner's rule said stop.
+- Round 1 and 2 (new code, Haiku, 72 runs): plain 36/36, live-docs 36/36.
+- Need check for upgrades (plain only, 24 runs): Haiku 11/12, Sonnet 12/12. The stop rule (85% on both) applied, so the upgrade helper, the
+  note-drafting script and the final exam were not built and not run.
 
-**If someone picks this up again**
-- Test live-docs where Claude cannot run code (`--noshell`). Only there did plain Claude fail (2 of 5 passed).
-- The 4 locked tasks are still unseen by any model.
-- Notes need new proofs when a library changes: `npm run verify-notes`.
+**Version before this round:** tag `live-docs-v0.1.0` = commit 1ea3825. The tag could not be pushed from the cloud session (403, only the module branch
+is allowed). To add it on GitHub: `git tag -a live-docs-v0.1.0 1ea3825 -m "live-docs 0.1.0" && git push origin live-docs-v0.1.0`
 
-**Start with**
+**Check the numbers again**
 ```
 cd modules/live-docs && npm install && npm test
-node eval/run.mjs report --round r1,r2
+node eval/upgrade.mjs validate --set upgrade
+node eval/upgrade.mjs report --round need-haiku,need-sonnet
 ```

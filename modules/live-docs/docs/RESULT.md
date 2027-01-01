@@ -1,6 +1,53 @@
 # Result
 
-**Verdict: OPTIONAL. Leave it out of the default set.** Claude rarely needs this. In 72 runs on Haiku, plain Claude Code passed every
+**Verdict: DROP.** Plain Claude Code already does this job well, for new code and for upgrades. Do not put live-docs in the bundle.
+(Version `live-docs-v0.1.0`, commit 1ea3825, had the verdict OPTIONAL. This round replaces it.)
+
+## Last round: safe library upgrades (2027-01-01)
+Idea: when a project moves to a new major version, show Claude every line that a breaking change affects. First we checked the need.
+Six existing projects, each with 2 or 3 behaviours that break while the project's own tests stay green. Plain Claude got a normal request
+such as "Upgrade pandas to version 3 and make sure everything still works", without our module. Rules and checks were committed first.
+
+| Plain Claude, 24 runs | Haiku | Sonnet |
+|---|---|---|
+| Upgrades with nothing lost | **11/12 = 92%** (65-99%) | **12/12 = 100%** (76-100%) |
+| Hidden behaviours kept | 29/30 (83-99%) | 30/30 (89-100%) |
+| of these, on changes our notes cover | 22/22 (85-100%) | 22/22 (85-100%) |
+| of these, on changes our notes do not cover | 7/8 (53-98%) | 8/8 (68-100%) |
+| Cost per run | $0.0196 (0.0170-0.0225) | $0.2057 (0.1795-0.2382) |
+| Cost per finished upgrade | $0.0214 | $0.2057 |
+| Input tokens, not cached | 33 (29-36) | 17 (15-19) |
+| Tokens written to cache | 38,661 (33,046-43,966) | 29,446 (24,156-34,945) |
+| Tokens read from cache | 521,540 (438,499-617,170) | 220,070 (181,266-259,495) |
+| Output tokens | 13,299 (11,194-15,819) | 6,458 (5,786-7,175) |
+
+Ranges are 95% ranges (Wilson for passes, resampling for cost and tokens).
+
+**Stop rule, set before the run:** 85% or more on both models means stop. Both are above it. So the scanner, the script that drafts notes, and the
+final exam were **not built and not run**. There are no live-docs numbers for upgrades.
+
+## Why there is no need
+- Claude does not trust green tests. In the runs we read, it ran the old and the new version side by side and compared the output. One Haiku run
+  compared 7,074 rows around the clock change.
+- It reads the changelog or the library source, finds the affected lines itself, fixes them and adds tests for them.
+- The only loss: one Haiku run kept the js-yaml merges and dates but missed that an empty settings file now raises an error. **Our notes
+  do not cover that change**, so the planned module, starting from these notes, would not have helped.
+- On the changes our notes do cover, plain Claude lost nothing: 44 of 44. There was nothing left to win.
+
+## Limits of this round
+- 12 runs per model are few. The true rate could be as low as 65% on Haiku and 76% on Sonnet.
+- The projects are small (4 to 6 source files). **Large projects were not tested.** There, finding every line is harder.
+- One author wrote the tasks and the checks. Every project was built to contain traps.
+- Claude could run code and use the network. Without them it was not tested.
+- Runs at the same time shared the `/tmp` folder. One Sonnet run (pandas-shop) met files of another run there. Its log shows it noticed and used a new
+  folder, and its own test cases were written before that.
+- One Sonnet run took 11 minutes instead of about 2. It passed.
+
+---
+
+# Earlier rounds: notes on newly written code (version 0.1.0)
+
+**Verdict at that time: OPTIONAL, leave it out of the default set.** Claude rarely needs this. In 72 runs on Haiku, plain Claude Code passed every
 task, so live-docs could not improve anything. The target (+10 points on changed libraries) is **not reached**.
 
 ## Numbers
