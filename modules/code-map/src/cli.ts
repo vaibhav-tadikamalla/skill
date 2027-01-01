@@ -3,7 +3,8 @@ import { spawn } from 'node:child_process'
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { answer } from './lookup.ts'
+import { afterEdit } from './edit.ts'
+import { answer, usesOf } from './lookup.ts'
 import { Seen } from './session.ts'
 import { dataDir, projectRoot, sourceFiles, Store } from './store.ts'
 
@@ -38,12 +39,15 @@ async function main() {
   const [cmd, arg] = process.argv.slice(2)
   if (process.env.CODE_MAP === 'off') return
   const started = Date.now()
-  if (cmd === 'index' || cmd === 'ask') {
+  if (cmd === 'index' || cmd === 'ask' || cmd === 'uses') {
     const root = projectRoot(cmd === 'index' ? arg ?? process.cwd() : process.cwd())
     if (!root) return console.error('code-map: not inside a git project')
     const store = new Store(root)
     await store.refresh()
-    if (cmd === 'ask') console.log(answer(store, process.argv.slice(3).join(' ')) || 'nothing found')
+    if (cmd === 'uses') {
+      const names = process.argv.slice(3)
+      console.log(usesOf(store, names.filter(n => !/[/\\]/.test(n)), names.filter(n => /[/\\]/.test(n))) || 'no definition with this name; try a text search')
+    } else if (cmd === 'ask') console.log(answer(store, process.argv.slice(3).join(' ')) || 'nothing found')
     else console.log(`indexed ${store.files.length} files, ${store.size()} definitions, ${Date.now() - started} ms`)
     return store.close()
   }
@@ -57,6 +61,17 @@ async function main() {
     if (input.source !== 'compact' && input.source !== 'clear') background(root)
     return process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: HINT } }))
   }
+  if (cmd === 'edit') {
+    const store = new Store(root)
+    // Never wait for a large index here.
+    if (!(await store.refresh(20))) return log('not ready', { root, cmd })
+    const text = afterEdit(store, input.tool_input ?? {}, seen)
+    store.close()
+    seen.save()
+    log('edit', { root, chars: text.length, ms: Date.now() - started })
+    if (text) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } }))
+    return
+  }
   if (cmd !== 'prompt') return
   const prompt = String(input.prompt ?? '').slice(0, 8000)
   if (/^\s*[/<]/.test(prompt)) return
@@ -69,5 +84,5 @@ async function main() {
   if (text) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } }))
 }
 
-main().catch(e => { log('error', { message: String(e?.message ?? e).slice(0, 300) }); if (process.argv[2] === 'index' || process.argv[2] === 'ask') console.error(`code-map: ${e?.message ?? e}`) })
+main().catch(e => { log('error', { message: String(e?.message ?? e).slice(0, 300) }); if (['index', 'ask', 'uses'].includes(process.argv[2]!)) console.error(`code-map: ${e?.message ?? e}`) })
   .finally(() => { process.exitCode = 0 })

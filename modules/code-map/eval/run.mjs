@@ -138,6 +138,9 @@ const ARMS = {
   },
 }
 
+// A saved build of the plugin in $EVAL_WORK/builds/<name> can be measured under its own name.
+const armOf = name => ARMS[name] ?? ((dir, root) => ARMS.codemap(dir, root, join(work, 'builds', name)))
+
 function claude(prompt, dir, root, model, arm) {
   mkdirSync(join(root, 'cfg'), { recursive: true })
   const args = ['-p', prompt, '--model', model, '--effort', 'medium', '--output-format', 'stream-json', '--verbose', '--include-hook-events',
@@ -176,7 +179,7 @@ async function run(round, o) {
   await pool(jobs.map(({ t, arm, rep }) => async () => {
     if (limit) return
     const { root, dir } = await copy(t)
-    const t0 = Date.now(), a = ARMS[arm](dir, root), setupMs = Date.now() - t0
+    const t0 = Date.now(), a = armOf(arm)(dir, root), setupMs = Date.now() - t0
     const { out, err } = await claude(t.prompt, dir, root, o.model, a)
     const id = `${t.name}.${arm}.${rep}`
     writeFileSync(join(logs, id + '.jsonl'), out)
@@ -187,7 +190,12 @@ async function run(round, o) {
     // A corrected check may sit beside a locked one that turned out wrong; both results are kept.
     const fixed = existsSync(join(t.dir, 'check-fixed.mjs')) ? (await verdict(t, dir, last?.result ?? '', 'check-fixed.mjs')).pass : v.pass
     const u = last?.usage ?? {}
-    const row = { round, task: t.name, kind: t.kind, arm, rep, model: o.model, pass: v.pass, pass_fixed: fixed, cost: last?.total_cost_usd, turns: last?.num_turns, ms: last?.duration_ms, setup_ms: setupMs,
+    if (!last) {
+      const use = new Map(out.split('\n').map(l => { try { return JSON.parse(l) } catch { return {} } }).filter(d => d.type === 'assistant').map(d => [d.message.id, d.message.usage]))
+      const sum = k => [...use.values()].reduce((n, x) => n + (x[k] ?? 0), 0)
+      Object.assign(u, { input_tokens: sum('input_tokens'), cache_creation_input_tokens: sum('cache_creation_input_tokens'), cache_read_input_tokens: sum('cache_read_input_tokens'), output_tokens: sum('output_tokens') })
+    }
+    const row = { round, task: t.name, kind: t.kind, arm, rep, model: o.model, pass: v.pass, pass_fixed: fixed, cost: last?.total_cost_usd ?? null, turns: last?.num_turns ?? null, ms: last?.duration_ms ?? Date.now() - t0, setup_ms: setupMs,
       input: u.input_tokens, cache_write: u.cache_creation_input_tokens, cache_read: u.cache_read_input_tokens, output: u.output_tokens, used: a.used ? a.used(out) : null, ...(v.pass ? {} : { why: v.why.slice(0, 400) }) }
     appendFileSync(file, JSON.stringify(row) + '\n')
     console.log(`${v.pass ? 'pass' : 'FAIL'} ${id} $${row.cost?.toFixed(4)} ${row.turns} turns ${Math.round(row.ms / 1000)}s${row.used === false ? ' NOT USED' : ''} ${v.pass ? '' : row.why.split('\n')[0].slice(0, 120)}`)

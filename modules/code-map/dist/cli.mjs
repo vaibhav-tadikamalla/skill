@@ -3,8 +3,12 @@ import { createRequire } from 'node:module'; const require = createRequire(impor
 // src/cli.ts
 import { spawn } from "node:child_process";
 import { appendFileSync, mkdirSync as mkdirSync3 } from "node:fs";
-import { join as join5 } from "node:path";
+import { join as join6 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
+
+// src/edit.ts
+import { realpathSync as realpathSync3 } from "node:fs";
+import { isAbsolute, join as join5, relative } from "node:path";
 
 // src/session.ts
 import { createHash as createHash2 } from "node:crypto";
@@ -4472,6 +4476,9 @@ var Seen = class {
   has(key) {
     return !!this.data.code[key] || !!this.data.lists[key];
   }
+  said(what) {
+    return this.data.said.includes(what);
+  }
   /** True the first time only. */
   once(what) {
     if (this.data.said.includes(what)) return false;
@@ -4957,6 +4964,10 @@ function describe(store, linker, names, withCode = true) {
   });
   return out2;
 }
+function usesOf(store, names, paths = []) {
+  const defs = names.map((n) => resolve(store, n, paths)).filter((d) => d.length).slice(0, 4);
+  return finish(describe(store, new Linker(store), defs, false), new Seen());
+}
 function sameName(store, d) {
   if (d.end - d.line < 3 || !/function|method|class/.test(d.kind)) return "";
   const near = (p) => {
@@ -5056,6 +5067,124 @@ function likely(store, prompt, linker, limit = 5) {
   return out2;
 }
 
+// src/edit.ts
+var AROUND = 5;
+var WINDOW = 14;
+var MAX_PLACES = 6;
+var telling = (l) => {
+  const t = l.trim();
+  return t.length >= 6 && /[A-Za-z]{3}/.test(t) && !/^(\/\/|#|\*|\/\*|"""|@)/.test(t) && !isImport(t) && !/^(return|else|try|finally|pass|break|continue)\b.{0,8}$/.test(t);
+};
+var enclosing2 = (store, path, line) => store.inFile(path).filter((d) => d.line <= line && d.end >= line && /function|method|class/.test(d.kind)).sort((a, b) => a.end - a.line - (b.end - b.line))[0];
+var edited = (path, d) => `edited ${path} ${d ? full(d) : ""}`;
+function afterEdit(store, edit, seen) {
+  const { file_path: file, old_string: before = "", new_string: after = "" } = edit;
+  if (!file || !langOf(file) || before.length > 2e4 || after.length > 2e4) return "";
+  let path;
+  try {
+    path = relative(store.root, realpathSync3(isAbsolute(file) ? file : join5(store.root, file)));
+  } catch {
+    return "";
+  }
+  if (path.startsWith("..") || TEST.test(path) || !store.files.includes(path)) return "";
+  const linker = new Linker(store);
+  const now2 = linker.read(path), at = now2.indexOf(after);
+  if (at < 0) return "";
+  const first = now2.slice(0, at).split("\n").length, last = first + after.split("\n").length - 1;
+  const lines = now2.split("\n");
+  seen.once(edited(path, enclosing2(store, path, first)));
+  const out2 = [...copies(store, linker, path, lines, before, after, first, last, seen), ...callers(store, linker, path, before, after, first, last, seen)];
+  return out2.length ? `Code map, after this edit:
+${out2.join("\n")}` : "";
+}
+function copies(store, linker, path, lines, before, after, first, last, seen) {
+  const marks = /* @__PURE__ */ new Map();
+  const mark = (l, weight) => {
+    const t = l.trim();
+    if (telling(t) && (marks.get(t) ?? 0) < weight) marks.set(t, weight);
+  };
+  const inner = before.split("\n");
+  inner.forEach((l) => mark(l, 1));
+  for (let k = 1; k <= AROUND; k++) {
+    mark(lines[first - 1 - k] ?? "", 1.1 - k * 0.2);
+    mark(lines[last - 1 + k] ?? "", 1.1 - k * 0.2);
+  }
+  if (marks.size < 2) return [];
+  const top = [...marks].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 12);
+  const added = [...new Set(after.split("\n").map((l) => l.trim()).filter((l) => telling(l) && !before.includes(l)))];
+  const raw = git(store.root, ["grep", "-zInF", "--untracked", "--no-color", ...top.flatMap(([m]) => ["-e", m]), "--", .../* @__PURE__ */ new Set([`*.${path.split(".").at(-1)}`, .../\.[cm]?[jt]sx?$/.test(path) ? ["*.ts", "*.tsx", "*.js", "*.jsx"] : []])], [0, 1]);
+  const wanted = new Map(top), often = /* @__PURE__ */ new Map(), files = /* @__PURE__ */ new Map();
+  let n = 0;
+  for (const row of raw.split("\n")) {
+    const [p, line, text2] = row.split("\0");
+    if (!p || !line || text2 === void 0) continue;
+    if (++n > 8e3) return [];
+    const mark2 = text2.trim(), nr = Number(line);
+    if (!wanted.has(mark2) || TEST.test(p) || p === path && nr >= first - AROUND && nr <= last + AROUND) continue;
+    often.set(mark2, (often.get(mark2) ?? 0) + 1);
+    files.set(p, [...files.get(p) ?? [], { line: nr, mark: mark2 }]);
+  }
+  const value = (m) => wanted.get(m) * Math.max(0, 1 - Math.log2(often.get(m) ?? 1) / 7);
+  const all = top.reduce((sum, [m]) => sum + value(m), 0);
+  const found = [];
+  for (const [p, hits] of files) for (let i2 = 0; i2 < hits.length; i2++) {
+    const near = hits.slice(i2).filter((h) => h.line - hits[i2].line <= WINDOW + inner.length);
+    const own = [...new Set(near.map((h) => h.mark))];
+    const score = own.reduce((sum, m) => sum + value(m), 0) / all;
+    if (score < 0.3 || own.length < 2 || !own.some((m) => often.get(m) <= 12)) continue;
+    const there = linker.read(p).split("\n").slice(Math.max(0, hits[i2].line - 1 - AROUND), near.at(-1).line + AROUND + after.split("\n").length).map((l) => l.trim());
+    if (!(added.length && added.every((l) => there.includes(l)))) found.push({ p, line: near.find((h) => wanted.get(h.mark) >= 0.9)?.line ?? hits[i2].line, score });
+    i2 += near.length - 1;
+  }
+  const fresh = found.filter((f) => !seen.said(edited(f.p, enclosing2(store, f.p, f.line)))).sort((a, b) => b.score - a.score).filter((f) => {
+    const d = enclosing2(store, f.p, f.line);
+    return seen.once(`copy ${f.p} ${d ? full(d) : ""} ${top[0][0]}`);
+  });
+  if (!fresh.length) return [];
+  return ["- similar code without this change, maybe with the same problem:", ...fresh.slice(0, MAX_PLACES).map((f) => {
+    const d = enclosing2(store, f.p, f.line);
+    return `    ${clean(f.p)}:${f.line}${d ? ` (${clean(full(d))})` : ""}`;
+  }), ...fresh.length > MAX_PLACES ? [`    +${fresh.length - MAX_PLACES} more`] : []];
+}
+function callers(store, linker, path, before, after, first, last, seen) {
+  const names = /* @__PURE__ */ new Set();
+  const changed = store.inFile(path).find((d) => d.line >= first && d.line <= last && /function|method/.test(d.kind));
+  const head = (s, name2) => new RegExp(`\\b${name2.replace(/\$/g, "\\$")}\\s*[(=<][^{]*`).exec(s)?.[0]?.replace(/\s+/g, " ").split(/\)\s*(?:->|:|=>|\{)/)[0];
+  if (changed && head(before, changed.name) !== void 0 && head(before, changed.name) !== head(after, changed.name)) names.add(changed.name);
+  else {
+    const calls = (s) => [...s.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
+    const text2 = linker.read(path).split("\n");
+    let depth = 0;
+    for (let n = first - 1, k = 0; n > 0 && k < 8; n--, k++) {
+      const l = text2[n - 1];
+      for (let i2 = l.length - 1; i2 >= 0; i2--) {
+        if (l[i2] === ")") depth++;
+        if (l[i2] === "(") depth--;
+      }
+      if (depth < 0) {
+        names.add(calls(l).at(-1) ?? "");
+        break;
+      }
+    }
+    for (const c of calls(before)) if (calls(after).includes(c)) names.add(c);
+  }
+  const out2 = [];
+  for (const name2 of names) {
+    const defs = store.named(name2).filter((d2) => !TEST.test(d2.path) && /function|method/.test(d2.kind));
+    if (defs.length !== 1 || out2.length > 8) continue;
+    const d = defs[0];
+    if (seen.has(`${d.path}#${full(d)}`) || !seen.once(`callers ${d.path}#${full(d)}`)) continue;
+    const u = linker.uses(d);
+    const near = [...u.sure, ...u.unsure].filter((x) => !TEST.test(x.path) && !isImport(x.text) && !/^[\w$]+,?$/.test(x.text) && !(x.path === path && x.line >= first - 8 && x.line <= last + 2));
+    if (!near.length || near.length > 15 || u.cut) continue;
+    out2.push(`- ${clean(name2)} is also used at:`, ...near.slice(0, 8).map((x) => {
+      const f = enclosing2(store, x.path, x.line);
+      return `    ${clean(x.path)}:${x.line}${f ? ` (${clean(full(f))})` : ""}`;
+    }), ...near.length > 8 ? [`    +${near.length - 8} more`] : []);
+  }
+  return out2;
+}
+
 // src/cli.ts
 var MIN_FILES = Number(process.env.CODE_MAP_MIN_FILES || 400);
 var INLINE_FILES = 300;
@@ -5066,7 +5195,7 @@ var HINT = `Notes on cost in this environment: every step sends the whole conver
 var log = (event, data = {}) => {
   try {
     mkdirSync3(dataDir(), { recursive: true, mode: 448 });
-    appendFileSync(join5(dataDir(), "log.jsonl"), JSON.stringify({ t: (/* @__PURE__ */ new Date()).toISOString(), event, ...data }) + "\n");
+    appendFileSync(join6(dataDir(), "log.jsonl"), JSON.stringify({ t: (/* @__PURE__ */ new Date()).toISOString(), event, ...data }) + "\n");
   } catch {
   }
 };
@@ -5080,12 +5209,15 @@ async function main() {
   const [cmd, arg] = process.argv.slice(2);
   if (process.env.CODE_MAP === "off") return;
   const started = Date.now();
-  if (cmd === "index" || cmd === "ask") {
+  if (cmd === "index" || cmd === "ask" || cmd === "uses") {
     const root2 = projectRoot(cmd === "index" ? arg ?? process.cwd() : process.cwd());
     if (!root2) return console.error("code-map: not inside a git project");
     const store2 = new Store(root2);
     await store2.refresh();
-    if (cmd === "ask") console.log(answer(store2, process.argv.slice(3).join(" ")) || "nothing found");
+    if (cmd === "uses") {
+      const names = process.argv.slice(3);
+      console.log(usesOf(store2, names.filter((n) => !/[/\\]/.test(n)), names.filter((n) => /[/\\]/.test(n))) || "no definition with this name; try a text search");
+    } else if (cmd === "ask") console.log(answer(store2, process.argv.slice(3).join(" ")) || "nothing found");
     else console.log(`indexed ${store2.files.length} files, ${store2.size()} definitions, ${Date.now() - started} ms`);
     return store2.close();
   }
@@ -5097,6 +5229,16 @@ async function main() {
     if (input.source !== "resume") seen.clear();
     if (input.source !== "compact" && input.source !== "clear") background(root);
     return process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: HINT } }));
+  }
+  if (cmd === "edit") {
+    const store2 = new Store(root);
+    if (!await store2.refresh(20)) return log("not ready", { root, cmd });
+    const text3 = afterEdit(store2, input.tool_input ?? {}, seen);
+    store2.close();
+    seen.save();
+    log("edit", { root, chars: text3.length, ms: Date.now() - started });
+    if (text3) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: text3 } }));
+    return;
   }
   if (cmd !== "prompt") return;
   const prompt = String(input.prompt ?? "").slice(0, 8e3);
@@ -5114,7 +5256,7 @@ async function main() {
 }
 main().catch((e) => {
   log("error", { message: String(e?.message ?? e).slice(0, 300) });
-  if (process.argv[2] === "index" || process.argv[2] === "ask") console.error(`code-map: ${e?.message ?? e}`);
+  if (["index", "ask", "uses"].includes(process.argv[2])) console.error(`code-map: ${e?.message ?? e}`);
 }).finally(() => {
   process.exitCode = 0;
 });

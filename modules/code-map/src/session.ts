@@ -48,6 +48,8 @@ export class Seen {
 
   has(key: string) { return !!this.data.code[key] || !!this.data.lists[key] }
 
+  said(what: string) { return this.data.said.includes(what) }
+
   /** True the first time only. */
   once(what: string): boolean {
     if (this.data.said.includes(what)) return false

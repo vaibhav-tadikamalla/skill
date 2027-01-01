@@ -8,7 +8,7 @@ import { ftsTerm, searchWords } from './words.ts'
 // Much less than that is enough: see docs/ITERATIONS.md, final round.
 export const BUDGET_CHARS = 5000
 const BODY_LINES = 40, BODY_CHARS = 1800
-const TEST = /(^|\/)(tests?|__tests__|__mocks__|spec|specs|e2e|fixtures|testing|benchmarks?|examples?)\/|(^|\/)(test_[^/]*|conftest)\.py$|[._-](test|spec)\.[^/]+$/
+export const TEST = /(^|\/)(tests?|__tests__|__mocks__|spec|specs|e2e|fixtures|testing|benchmarks?|examples?)\/|(^|\/)(test_[^/]*|conftest)\.py$|[._-](test|spec)\.[^/]+$/
 const FIELDS = new Set(['field', 'attribute'])
 
 /** Prompt text shaped like code: `quoted`, camelCase, snake_case, a.b, name(). Returns names, best first. */
@@ -23,12 +23,12 @@ export function codeNames(prompt: string): string[] {
   return out.slice(0, 12)
 }
 
-const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ')
+export const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ')
 const cut = (s: string, n: number) => { const c = clean(s); return c.length > n ? c.slice(0, n - 1) + '…' : c }
 const span = (d: DefRow) => `${clean(d.path)}:${d.line}${d.end > d.line ? `-${d.end}` : ''}`
 // Tabs stay: Claude copies this text into edits.
 const codeLine = (s: string) => { const c = s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' '); return c.length > 240 ? c.slice(0, 239) + '…' : c }
-const full = (d: DefRow) => d.parent ? `${d.parent}.${d.name}` : d.name
+export const full = (d: DefRow) => d.parent ? `${d.parent}.${d.name}` : d.name
 
 function resolve(store: Store, name: string, paths: string[]): DefRow[] {
   const parts = name.split('.')
@@ -91,7 +91,7 @@ function render(blocks: Block[], seen: Seen): string[] {
   return out
 }
 
-const isImport = (t: string) => /^(import|from|export\s*[{*])\b|^export\s*[{*]|\brequire\(/.test(t)
+export const isImport = (t: string) => /^(import|from|export\s*[{*])\b|^export\s*[{*]|\brequire\(/.test(t)
 
 function enclosing(store: Store, x: Use): DefRow | undefined {
   return store.inFile(x.path).filter(y => !FIELDS.has(y.kind) && y.kind !== 'variable' && y.line <= x.line && y.end >= x.line).sort((a, b) => (a.end - a.line) - (b.end - b.line))[0]

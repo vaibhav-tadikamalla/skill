@@ -1,11 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { extract } from '../src/extract.ts'
+import { afterEdit } from '../src/edit.ts'
 import { answer, BUDGET_CHARS, codeNames } from '../src/lookup.ts'
 import { Seen } from '../src/session.ts'
 import { projectRoot, Store } from '../src/store.ts'
@@ -270,5 +271,29 @@ test('a chat is not shown the same code twice, and gets only what changed', asyn
     assert.doesNotMatch(more, /const first/)
     seen.clear()
     assert.match(await ask(), /const first = id\.trim/)
+  } finally { p.done() }
+})
+
+test('after an edit, copies of the old code and other callers are named once', async () => {
+  const copy = (name: string) => `export function ${name}(rows: Row[]) {\n  const visible = rows.filter(isVisible)\n  const sorted = sortRowsByDate(visible)\n  return formatRows(sorted, 'short')\n}\n`
+  const p = project({
+    'src/a.ts': copy('listA'), 'src/b.ts': copy('listB'),
+    'src/fmt.ts': 'export function formatRows(rows: Row[], style: string) {\n  return rows.map(style)\n}\n',
+    'src/c.ts': "import { formatRows } from './fmt'\n\nexport const c = formatRows([], 'long')\n",
+  })
+  try {
+    const edit = async (file: string, from: string, to: string, seen: Seen) => {
+      const s = readFileSync(join(p.root, file), 'utf8')
+      p.write(file, s.replace(from, to)); await p.store.refresh()
+      return afterEdit(p.store, { file_path: join(p.root, file), old_string: from, new_string: to }, seen)
+    }
+    const seen = new Seen()
+    const from = '  const sorted = sortRowsByDate(visible)', to = '  const sorted = sortRowsByDate(visible.slice())'
+    assert.match(await edit('src/a.ts', from, to, seen), /similar code[^\n]*\n {4}src\/b\.ts:\d+ \(listB\)/)
+    assert.equal(await edit('src/b.ts', from, to, seen), '')
+    const sig = await edit('src/fmt.ts', 'formatRows(rows: Row[], style: string)', 'formatRows(rows: Row[], style: string, max: number)', new Seen())
+    assert.match(sig, /formatRows is also used at:/)
+    assert.match(sig, /src\/c\.ts:3/)
+    assert.equal(afterEdit(p.store, { file_path: '/etc/hosts.py', old_string: 'a', new_string: 'b' }, seen), '')
   } finally { p.done() }
 })
