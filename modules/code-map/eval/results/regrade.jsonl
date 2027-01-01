@@ -14,6 +14,7 @@
 {"round":"r3","task":"callers-django","arm":"hint","rep":2,"recorded":true,"before":true,"after":true,"missed_edits":0}
 {"round":"r3","task":"callers-django","arm":"plain","rep":1,"recorded":true,"before":true,"after":true,"missed_edits":0}
 {"round":"r4","task":"callers-django","arm":"both","rep":1,"recorded":true,"before":true,"after":true,"missed_edits":0}
+{"round":"r4","task":"callers-django","arm":"both","rep":2,"recorded":true,"before":true,"after":true,"missed_edits":0}
 {"round":"r4","task":"callers-django","arm":"codemap","rep":1,"recorded":true,"before":true,"after":true,"missed_edits":0}
 {"round":"r4","task":"callers-django","arm":"plain","rep":1,"recorded":false,"before":false,"after":true,"missed_edits":0}
 {"round":"r4","task":"callers-django","arm":"plain","rep":2,"recorded":false,"before":false,"after":true,"missed_edits":0}
