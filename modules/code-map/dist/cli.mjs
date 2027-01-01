@@ -4256,7 +4256,8 @@ project put question reads really repo repository request requires result return
 so some something source start still such sure take task tell than that the their them then there these they thing things this those through to
 together too tries try two type under understand until up update updated us use used user uses using value values very want was way we well were what
 when where whether which while who whole whose why will with within without work working works would write written yes yet you your answer
-json object objects string array path paths name final reply somewhere someone exactly step steps every`.split(/\s+/));
+json object objects string array path paths name final reply somewhere someone exactly step steps every
+cause causes caused completely forever whatever twice saw seen come comes came sits sent plain either instead wrong broken break breaks`.split(/\s+/));
 function searchWords(prompt) {
   const seen = /* @__PURE__ */ new Set();
   for (const w of words(prompt).split(" ")) if (w.length > 2 && !STOP.has(w)) seen.add(w);
@@ -4663,9 +4664,9 @@ function stripJson(s) {
 }
 
 // src/lookup.ts
-var BUDGET_CHARS = 8500;
-var BODY_LINES = 50;
-var BODY_CHARS = 2600;
+var BUDGET_CHARS = 5e3;
+var BODY_LINES = 40;
+var BODY_CHARS = 1800;
 var TEST = /(^|\/)(tests?|__tests__|__mocks__|spec|specs|e2e|fixtures|testing|benchmarks?|examples?)\/|(^|\/)(test_[^/]*|conftest)\.py$|[._-](test|spec)\.[^/]+$/;
 var FIELDS = /* @__PURE__ */ new Set(["field", "attribute"]);
 function codeNames(prompt) {
@@ -4694,7 +4695,11 @@ var full = (d) => d.parent ? `${d.parent}.${d.name}` : d.name;
 function resolve(store, name2, paths) {
   const parts2 = name2.split(".");
   let hits = store.named(parts2.at(-1));
-  if (parts2.length > 1) hits = hits.filter((d) => d.parent === parts2.at(-2) || d.parent.endsWith("." + parts2.at(-2)));
+  if (parts2.length > 1) {
+    const owner = parts2.at(-2);
+    const inside = hits.filter((d) => d.parent === owner || d.parent.endsWith("." + owner));
+    hits = inside.length ? inside : hits.filter((d) => !d.parent && new RegExp(`(^|/)${owner.replace(/\$/g, "\\$")}(/(__init__|index))?\\.\\w+$`).test(d.path));
+  }
   const real = hits.filter((d) => !FIELDS.has(d.kind));
   if (real.length) hits = real;
   const top = hits.filter((d) => !d.parent);
@@ -4730,34 +4735,40 @@ function around(linker, xs) {
   const out2 = [];
   const lines = [...new Set(xs.map((x) => x.line))].sort((a, b) => a - b);
   for (let i2 = 0; i2 < lines.length; i2++) {
-    const from = lines[i2] - 2;
+    const from = lines[i2] - 1;
     while (i2 + 1 < lines.length && lines[i2 + 1] - lines[i2] <= 6) i2++;
-    out2.push(...source(linker, xs[0].path, Math.max(1, from), lines[i2] + 3, 1500));
+    out2.push(...source(linker, xs[0].path, Math.max(1, from), lines[i2] + 2, 1e3));
   }
   return out2;
 }
 function useLines(linker, store, d, room) {
   const u = linker.uses(d);
   const total = u.sure.length + u.unsure.length + u.text.length;
-  const lines = [...u.sure, ...u.unsure, ...u.text].reduce((n, x) => n + x.path.length + Math.min(x.text.length, 110) + 10, 0);
+  const brief = (x) => TEST.test(x.path) || isImport(x.text);
+  const lines = [...u.sure, ...u.unsure, ...u.text].reduce((n, x) => n + (brief(x) ? 6 : x.path.length + Math.min(x.text.length, 110) + 10), 0);
   const whole = lines < room - 300;
   const near = [...u.sure, ...u.unsure].filter((x) => !TEST.test(x.path) && !isImport(x.text));
-  const wide = whole && near.length <= 10 && lines + near.length * 260 < room - 300;
+  const wide = whole && near.length <= 6 && lines + near.length * 200 < room - 300;
   const out2 = [];
   let dropped = false;
-  const show = (list, label) => {
+  const show = (list, label, max = Infinity) => {
     if (!list.length) return;
     const files = /* @__PURE__ */ new Map();
     for (const x of list) files.set(x.path, [...files.get(x.path) ?? [], x]);
     const sorted = [...files].sort((a, b) => Number(TEST.test(a[0])) - Number(TEST.test(b[0])) || a[0].localeCompare(b[0]));
     out2.push(`  ${label}: ${list.length} line${list.length > 1 ? "s" : ""} in ${files.size} file${files.size > 1 ? "s" : ""}`);
     let i2 = 0;
-    for (; i2 < sorted.length; i2++) {
+    for (; i2 < Math.min(sorted.length, max); i2++) {
       const [path, xs] = sorted[i2];
       const defs = whole ? [] : store.inFile(path).filter((x) => !FIELDS.has(x.kind) && x.kind !== "variable");
       const seen = /* @__PURE__ */ new Set();
       const some = wide ? xs.filter((x) => near.includes(x)) : [];
-      const rows = whole ? [`    ${clean(path)}`, ...xs.filter((x) => !some.includes(x)).map((x) => `      ${x.line}: ${cut(x.text, 110)}`), ...some.length ? around(linker, some) : []] : [`    ${clean(path)}: ${xs.slice(0, 12).map((x) => {
+      const numbers = xs.filter(brief).map((x) => x.line);
+      const rows = whole ? [
+        `    ${clean(path)}${numbers.length ? `: ${numbers.slice(0, 30).join(", ")}${numbers.length > 30 ? `, +${numbers.length - 30} more` : ""}` : ""}`,
+        ...xs.filter((x) => !brief(x) && !some.includes(x)).map((x) => `      ${x.line}: ${cut(x.text, 110)}`),
+        ...some.length ? around(linker, some) : []
+      ] : [`    ${clean(path)}: ${xs.slice(0, 12).map((x) => {
         const inside = defs.filter((y) => y.line <= x.line && y.end >= x.line).sort((a, b) => a.end - a.line - (b.end - b.line))[0];
         const tag = inside ? full(inside).split(".").slice(-2).join(".").slice(0, 60) : "";
         if (!tag || seen.has(tag)) return String(x.line);
@@ -4771,16 +4782,17 @@ function useLines(linker, store, d, room) {
       }
       out2.push(...rows);
     }
+    if (i2 < sorted.length) dropped = true;
     if (i2 < sorted.length) out2.push(`    +${sorted.length - i2} more files not listed`);
   };
-  show(u.sure, "used by");
-  show(u.unsure, "not sure (same name, link unproven)");
-  show(u.text, "in comments or strings");
+  show(u.sure, "used by", whole ? Infinity : 14);
+  show(u.unsure, "not sure (same name, link unproven)", whole ? Infinity : 6);
+  show(u.text, "in comments or strings", whole ? Infinity : 3);
   if (u.docs.length) out2.push(`  in other files: ${[...new Set(u.docs.map((x) => `${clean(x.path)}:${x.line}`))].slice(0, 8).join(", ")}${u.docs.length > 8 ? `, +${u.docs.length - 8} more` : ""}`);
   if (u.other) out2.push(`  left out: ${u.other} lines where the name means a different definition`);
   if (u.cut) out2.push("  very common name: the list is incomplete");
   else if (!total && !u.docs.length) out2.push("  no uses found by name; calls built at run time are not visible here");
-  else if (!dropped && u.docs.length <= 8) out2.push(`  This covers every line in the project that contains "${clean(d.name)}", as a whole-word grep would.`);
+  else if (!dropped && u.docs.length <= 8) out2.push(`  Complete: a whole-word grep for "${clean(d.name)}" finds nothing more.`);
   return out2;
 }
 function answer(store, prompt) {
@@ -4810,10 +4822,42 @@ function answer(store, prompt) {
   });
   if (!found.length) lines.push(...likely(store, prompt, new Linker(store)));
   if (!lines.length) return "";
-  return `Code map: a search of this project run just now, checked against the files on disk. Line numbers and code are the current file contents.
+  return `Code map: a live search of this project. Code and line numbers are what the files hold now.
 ${lines.join("\n")}`;
 }
-function likely(store, prompt, linker, limit = 10) {
+function sameName(store, d) {
+  if (d.end - d.line < 3 || !/function|method|class/.test(d.kind)) return "";
+  const near = (p) => {
+    let i2 = 0;
+    while (p[i2] === d.path[i2] && i2 < p.length) i2++;
+    return i2;
+  };
+  const others = store.named(d.name).filter((x) => x.id !== d.id && x.end - x.line >= 3 && !TEST.test(x.path) && x.kind === d.kind).sort((a, b) => near(b.path) - near(a.path));
+  return others.length && others.length <= 20 ? `  same name: ${others.slice(0, 6).map((x) => `${clean(x.path)}:${x.line}`).join(", ")}${others.length > 6 ? `, +${others.length - 6} more` : ""}` : "";
+}
+function densest(linker, d, queries, size) {
+  let text;
+  try {
+    text = linker.read(d.path).split("\n").slice(d.line - 1, d.end);
+  } catch {
+    return d.line;
+  }
+  const stems = queries.map((q) => q.replace(/["*]/g, ""));
+  const marks = text.map((l) => {
+    const t = l.toLowerCase();
+    return stems.filter((s) => t.includes(s)).length;
+  });
+  let best = 0, at = 0;
+  for (let i2 = 0; i2 + size <= marks.length; i2 += 4) {
+    const n = marks.slice(i2, i2 + size).reduce((a, b) => a + b, 0);
+    if (n > best) {
+      best = n;
+      at = i2;
+    }
+  }
+  return d.line + at;
+}
+function likely(store, prompt, linker, limit = 5) {
   const total = Math.max(1, store.size());
   const terms = searchWords(prompt).slice(0, 60).map((w) => {
     const q = ftsTerm(w);
@@ -4834,29 +4878,32 @@ function likely(store, prompt, linker, limit = 10) {
     }
   }
   const best = Math.max(0, ...rows.filter((r) => r.hits >= 2).map((r) => r.mass));
-  const ranked = rows.filter((r) => r.hits >= 2 && (!FIELDS.has(r.kind) || r.end > r.line) && r.mass >= Math.max(best * 0.6, all * 0.2)).map((r) => ({ ...r, score: r.score * (r.mass / all) * (TEST.test(r.path) ? wantTests ? 0.7 : 0.4 : 1) * (/^(type|interface)$/.test(r.kind) ? 0.5 : 1) })).sort((a, b) => a.score - b.score);
+  const ranked = rows.filter((r) => r.hits >= 2 && (!FIELDS.has(r.kind) || r.end > r.line) && r.mass >= Math.max(best * 0.6, all * 0.2)).map((r) => ({ ...r, score: r.score * (r.mass / all) * (TEST.test(r.path) ? wantTests ? 0.7 : 0.4 : 1) * (/^(type|interface|attribute|field|variable)$/.test(r.kind) ? 0.5 : 1) * (/(^|\/)migrations\//.test(r.path) ? 0.4 : 1) })).sort((a, b) => a.score - b.score);
   const picked = [];
   for (const d of ranked) {
     if (d.score > ranked[0].score * 0.4 || picked.length >= limit) break;
     const near = picked.filter((x) => x.path === d.path);
-    if (near.length < 3 && !near.some((x) => x.line <= d.line && x.end >= d.end || d.line <= x.line && d.end >= x.end)) picked.push(d);
+    if (near.length < 3 && !picked.some((x) => x.name === d.name && x.kind === d.kind) && !near.some((x) => x.line <= d.line && x.end >= d.end || d.line <= x.line && d.end >= x.end)) picked.push(d);
   }
   if (!picked.length) return [];
   const out2 = ["Best word matches for this request (may be wrong), best first:"];
-  let left = BUDGET_CHARS - 400;
+  let left = BUDGET_CHARS - 300;
   picked.forEach((d, i2) => {
     const block = [`- ${d.kind} ${cut(full(d), 80)} at ${span(d)}`];
-    if (i2 < 5) block.push(...source(linker, d.path, d.line, d.end, 1800));
+    const twins = sameName(store, d);
+    if (twins) block.push(twins);
     if (i2 < 3) {
+      const from = d.end - d.line < 30 ? d.line : densest(linker, d, terms.map((t) => t.q), 24);
+      block.push(...source(linker, d.path, from, Math.min(d.end, from === d.line ? d.end : from + 23), i2 ? 1e3 : 1500));
       const u = linker.uses(d);
       const near = u.sure.filter((x) => !TEST.test(x.path) && !isImport(x.text) && !(x.path === d.path && x.line >= d.line && x.line <= d.end));
-      if (near.length && !u.cut) block.push("  used at:", ...near.slice(0, 6).map((x) => {
+      if (near.length && !u.cut) block.push("  used at:", ...near.slice(0, 4).map((x) => {
         const f = enclosing(store, x);
-        return `    ${clean(x.path)}:${x.line}${f ? ` (in ${cut(full(f), 60)})` : ""}: ${cut(x.text, 110)}`;
-      }), ...near.length > 6 ? [`    +${near.length - 6} more`] : []);
-      if (near.length <= 2 && !u.cut) {
-        for (const f of new Map(near.map((x) => enclosing(store, x)).filter((f2) => f2 && f2.id !== d.id && !picked.includes(f2)).map((f2) => [f2.id, f2])).values())
-          if (f.end - f.line < BODY_LINES * 2) block.push(`  code of ${cut(full(f), 80)} at ${span(f)}`, ...source(linker, f.path, f.line, f.end, 2200));
+        return `    ${clean(x.path)}:${x.line}${f ? ` (in ${cut(full(f), 60)})` : ""}`;
+      }), ...near.length > 4 ? [`    +${near.length - 4} more`] : []);
+      if (i2 < 2 && near.length <= 2 && !u.cut) for (const f of new Map(near.map((x) => [x, enclosing(store, x)]).filter(([, f2]) => f2 && f2.id !== d.id && !picked.slice(0, 3).some((p) => p.id === f2.id)).map(([x, f2]) => [f2.id, { f: f2, at: x.line }])).values()) {
+        const from2 = f.f.end - f.f.line < 24 ? f.f.line : Math.max(f.f.line, f.at - 8);
+        block.push(`  code of ${cut(full(f.f), 80)} at ${span(f.f)}`, ...source(linker, f.f.path, from2, Math.min(f.f.end, from2 + 23), 1100));
       }
     }
     const text = block.join("\n");

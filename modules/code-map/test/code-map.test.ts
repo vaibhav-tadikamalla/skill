@@ -114,7 +114,7 @@ test('a method with the same name is not a use, and docs and comments are listed
     const u = new Linker(p.store).uses(p.store.named('send').find(d => d.path === 'src/a.ts')!)
     assert.deepEqual(u.sure.map(x => x.line), [1, 4])
     assert.deepEqual([u.other, u.text.length, u.docs.map(x => x.path)], [1, 1, ['README.md']])
-    assert.match(answer(p.store, 'rename `send`'), /covers every line/)
+    assert.match(answer(p.store, 'rename `send`'), /Complete: a whole-word grep/)
   } finally { p.done() }
 })
 

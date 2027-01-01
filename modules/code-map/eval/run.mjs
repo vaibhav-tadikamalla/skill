@@ -109,6 +109,8 @@ const ARMS = {
   v1: (dir, root) => ARMS.codemap(dir, root, join(work, 'plugin-v1')),
   codemap: (dir, root, p = join(work, 'plugin')) => {
     const env = { CODE_MAP_DATA: join(root, 'map'), ...(process.env.CODE_MAP_MIN_FILES ? { CODE_MAP_MIN_FILES: process.env.CODE_MAP_MIN_FILES } : {}) }
+    // A real project is not seconds old: files younger than two seconds count as unsettled and would all be read again.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500)
     sh(process.execPath, ['--disable-warning=ExperimentalWarning', join(p, 'dist/cli.mjs'), 'index', dir], { env: { ...cleanEnv(dir), ...env } })
     return { args: ['--plugin-dir', p], env, used: log => existsSync(join(root, 'map/log.jsonl')) && /"chars":[1-9]/.test(readFileSync(join(root, 'map/log.jsonl'), 'utf8')) }
   },
@@ -261,3 +263,5 @@ if (cmd === 'run') {
   for (let i = 0; i < rest.length; i += 2) o[rest[i].slice(2)] = rest[i + 1]
   await run(name, o)
 }
+// A prepared copy of one development task, to look at by hand: node eval/run.mjs copy <task>
+if (cmd === 'copy') console.log((await copy(tasksOf('dev').find(t => t.name === name))).dir)
