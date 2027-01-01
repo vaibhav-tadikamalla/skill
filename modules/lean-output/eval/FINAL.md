@@ -36,3 +36,7 @@ With our rules Claude never used Read on a whole file or `cat` on a big one in w
 
 Haiku differs from Sonnet, and 10 runs per side are noisy. So: a change that costs passes goes out, a hook that does not lower the cost goes out, and a rule line stays only if it brings what it was written for.
 Hook retries: a second call for the same file or command after the hook acted.
+
+## Notes during the round
+- 1 Haiku run was used for a live look at the hook (`dev/probe.py`): Read was narrowed, `cat` was stopped once and ran when sent again. So 77 runs are planned, not 76.
+- On recorded w2 runs the hook would act 0.8 times per run of today's version and 2.8 times per plain run (`dev/guard_dry.py`).
