@@ -1,0 +1,11 @@
+{
+  "name": "memory-plugin",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "test": "tsc --noEmit && node --test test/*.test.ts"
+  },
+  "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.8.0" }
+}

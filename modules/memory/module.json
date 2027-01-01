@@ -1,0 +1,10 @@
+{
+  "name": "memory",
+  "purpose": "Makes Claude save the user's corrections, decisions and project facts to Claude Code's own memory, without being asked.",
+  "use_when": ["the user corrects how work is done in this project", "the user states a lasting decision or fact", "a fact changes"],
+  "do_not_use_when": ["Claude Code's built-in memory is switched off", "the text is a secret"],
+  "tools": [],
+  "hooks": ["SessionStart"],
+  "always_on_tokens": 62,
+  "always_on_tokens_note": "measured: extra tokens in the first request (Sonnet, 8 chats, 57 to 72). Claude Code's own memory list comes on top, with or without this module."
+}

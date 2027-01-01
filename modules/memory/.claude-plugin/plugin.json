@@ -1,0 +1,6 @@
+{
+  "name": "memory",
+  "version": "0.2.0",
+  "description": "One sentence at the start of each chat: save the user's corrections and project facts to Claude Code's own memory.",
+  "license": "MIT"
+}
