@@ -9,7 +9,7 @@ fails a correct solution that also adds a test for the old call style. The locke
 | 2 | Fuller answers: every use line is shown and the answer says the list is complete. Also tested approach A, a fixed text with no map. Haiku: plain 2, codemap 2, hint 1 per task | In round 1 Claude searched again after the map had answered | see below | map not proven; round 3 tests it against the hint | Steps cost more than searching. Knowing every caller does not help if each is edited alone |
 | 3 | Hint and map together, against each alone. Haiku: hint 2, both 2, plain 1 per task | Round 2 suggested the hint alone is enough | see below | map kept, no proven gain over plain | A one-run result can vanish: the hint went from -23% to +4% |
 | 4 | Approach D: the map returns the code itself, not only places | Reading steps remained; 49 of 49 edits to files not opened before worked, so the code need not be read first | see below | promising, confirm in round 5 | Give the code, not directions to it |
-| 5 | None. Frozen module, fresh runs | One good round proves nothing (see the hint in rounds 2 and 3) | running | | |
+| 5 | None. Frozen module, fresh runs | One good round proves nothing (see the hint in rounds 2 and 3) | see below | **passes the written rule** | The gain held, on large projects |
 
 ## Round 1 detail
 - Medium and large: codemap 12/14 passed, plain 11/14. Cost per finished task -17%.
@@ -79,6 +79,9 @@ Corrected check, 90% ranges, hint and new map (`both`) against plain Claude in t
 - The new map without the hint: -4% (-18% to +14%) on medium and large. No clear difference, so the hint stays.
 - `both` is slower on the clock (62 s against 35 s on average), because of long test runs that Claude chose to start.
 
+On the first, faulty check plain passed 12/14 and `both` 14/14, which made it look like -28% per finished task. The
+corrected check was applied to all arms of rounds 1 to 4 (`eval/results/regrade.jsonl`): every rebuilt answer passes.
+
 ## The hint: why no single good round should be trusted
 The same text, unchanged, against plain Claude on medium and large projects: **23% cheaper in round 2, 4% dearer in
 round 3.** Round 2 even had a range that left out zero (-38% to -4%), with one run per task.
@@ -105,3 +108,44 @@ callers-django, callers-hono, explain-outline and rename-django, two for the oth
 - OPTIONAL: passes with 10% to 20%; or does not pass, but large projects alone (the one group named here in advance)
   have both ranges below zero and at least 10% saved.
 - DROP: anything else.
+
+## Round 5 result
+Judged only on its own 40 runs, corrected check, 90% ranges. The module files were identical before and after the round.
+A usage limit stopped it after 27 runs; the other 13 were run after it cleared.
+
+| Projects | Passed, plain | Passed, module | Cost per finished task | Same-task cost | Mean clock time |
+|---|---|---|---|---|---|
+| small (26 files) | 2/2 | 2/2 | -3% (-12% to +10%) | -3% (-26% to +28%) | 16 s to 19 s |
+| medium (430 files) | 7/7 | 7/7 | -9% (-19% to +3%) | -13% (-25% to +1%) | 30 s to 29 s |
+| large (2,649 and 3,054 files) | 11/11 | 11/11 | -25% (-32% to -15%) | -25% (-34% to -16%) | 49 s to 82 s |
+| **medium and large** | 18/18 | 18/18 | **-20% (-27% to -13%)** | **-21% (-28% to -13%)** | 41 s to 61 s |
+
+On the first, faulty check: plain 16/18, module 17/18, -25% per finished task, same-task cost unchanged.
+
+| Rule | Result | |
+|---|---|---|
+| same-task cost at least 10% lower | -21.2% | yes |
+| both ranges below zero | -27% to -13%, -28% to -13% | yes |
+| passes at least as many | 18 and 18 | yes |
+| small project within 5%, or range includes zero | -3% | yes |
+
+**Clock time.** All of the extra time is in one task, `callers-django`: with the module Claude started the same 70-second
+Django test suite more often (rounds 4 and 5: up to 6 times in a run, plain 1 or 2). Time spent by the model itself was not longer. Without that task:
+21 s with the module, 24 s plain. It happened in both rounds, so it may be a habit caused by the module. The cause is not known.
+
+## Exam: the 4 locked tasks, Sonnet, once per side
+| Task | Plain | Module | Cost |
+|---|---|---|---|
+| find-wagtail | pass, $0.0563 | pass, $0.0488 | -13% |
+| rename-scrapy | pass, $0.0619 | pass, $0.0551 | -11% |
+| explain-nest | pass, $0.2186 | pass, $0.1709 | -22% |
+| callers-vue | pass, $0.1108 | pass, $0.1074 | -3% |
+| **all** | 4/4 | 4/4 | **-15%** |
+
+One run each, so no range can be given.
+
+## After the exam: one safety fix
+`eval/safety.mjs` found that a file edited to the same size, with its exact old date put back, kept its old first line in
+the heading (the code below it was current). The index now compares the change time, which can not be set back that way.
+On all 11 task prompts for medium and large projects and 280 other prompts in 7 projects the answers are identical to the
+measured build, so the results above still describe it.

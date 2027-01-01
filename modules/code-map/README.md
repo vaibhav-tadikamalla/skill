@@ -1,9 +1,11 @@
 # code-map
 
-A Claude Code plugin. When you send a request, it looks up the code you are talking about and tells Claude where it
-is and who uses it, so Claude searches less. Works for TypeScript, JavaScript and Python in git projects.
+A Claude Code plugin. When you send a request, it looks up the code you are talking about and gives Claude that code
+and the places that use it, so Claude searches less. Works for TypeScript, JavaScript and Python in git projects.
 
-Whether it lowers cost is being measured: see [docs/ITERATIONS.md](docs/ITERATIONS.md) for the current numbers.
+**Use it in large projects.** In projects of about 2,600 files and more, tasks cost 25% less (90% range 15% to 32%, Haiku,
+22 runs). At 430 files and below no gain is proven. It does not finish more tasks, and some tasks took longer.
+All numbers and limits: [docs/RESULT.md](docs/RESULT.md).
 
 ## Install
 
@@ -15,9 +17,10 @@ claude --plugin-dir /path/to/modules/code-map
 
 ## What it does
 
-- Before each request it checks which files changed and re-reads only those, so answers are never out of date.
-- It adds up to about 1,250 tokens to your request: definitions, the lines that use them, and what it is not sure about.
-- In projects with fewer than 60 source files it stays silent.
+- Before each request it checks which files changed and re-reads only those, so each answer is current when it is given.
+- It adds 1,500 to 2,600 tokens to a request about code (at most about 4,300): the code, who uses it, and what it is not sure about.
+- It adds one short note, 156 tokens, at the start of a session.
+- In projects with fewer than 60 source files it stays silent. Change this with `CODE_MAP_MIN_FILES`; 400 is a better limit.
 - It uses no network and writes nothing in your project. Its index is in the plugin's data folder.
 
 ## Ask it yourself
@@ -38,4 +41,4 @@ It never stops your work: on any error it says nothing. The reason is in `log.js
 
 ## Develop
 
-`npm ci --ignore-scripts`, `npm run check`, `npm run build`, `npm test`. The measuring tools are in `eval/`.
+`npm ci --ignore-scripts`, `npm run check`, `npm run build`, `npm test`, `node eval/safety.mjs`. The measuring tools are in `eval/`.

@@ -46,12 +46,12 @@ its definitions, its imports and its searchable words. Uses are never stored: `g
 time and the stored imports tell which definition each one means. So a changed file makes only its own rows
 wrong, and re-reading that one file fixes them.
 
-**Never stale.** Before every answer: list files with `git ls-files`, compare size and mtime with the index,
+**Never stale.** Before every answer: list files with `git ls-files`, compare size and change time (ctime) with the index,
 re-read those that differ. A file changed within 2 seconds of being indexed is always re-read, because
-mtime may not show a second edit. Line text shown to Claude comes from the file on disk, not the index.
+the clock may not show a second edit. Line text shown to Claude comes from the file on disk, not the index.
 If the check takes too long, say nothing.
 
-**What it returns.** At most 8,500 characters, about 2,300 tokens (Claude Code cuts hook text at 10,000 characters):
+**What it returns.** At most about 9,100 characters, 2,800 measured and up to about 4,300 tokens (Claude Code cuts hook text at 10,000 characters):
 - a code name in the prompt: its source, who uses it by file, and the code around callers when they are few;
 - plain words only: the best few definitions with their source and where they are used.
 Long bodies are cut, and the cut is stated.

@@ -7,11 +7,15 @@
     "the request asks where or how something is done in a medium or large project"
   ],
   "do_not_use_when": [
-    "the project has fewer than 60 source files",
+    "the project has fewer than about 400 source files (no gain shown; the module itself is silent below 60)",
     "the folder is not a git project",
     "the question is about text, settings or languages other than TypeScript, JavaScript and Python"
   ],
   "tools": [],
-  "hooks": ["SessionStart", "UserPromptSubmit"],
-  "always_on_tokens": 0
+  "hooks": [
+    "SessionStart",
+    "UserPromptSubmit"
+  ],
+  "always_on_tokens": 156,
+  "always_on_tokens_note": "measured on Haiku; 0 in projects with fewer than 60 source files. A request that names or describes code adds about 1,500 to 2,600 more, at most about 4,300."
 }

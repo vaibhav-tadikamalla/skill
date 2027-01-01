@@ -11,7 +11,7 @@ import { words } from './words.ts'
 // Raise when the meaning of stored rows changes; an older index is then rebuilt.
 const SCHEMA = 1
 const MAX_BYTES = 512 * 1024
-// A file edited this soon after indexing may keep the same mtime, so it is read again.
+// A file edited this soon after indexing may keep the same time, so it is read again.
 const RACY_MS = 2000
 
 export interface DefRow {
@@ -83,8 +83,9 @@ export class Store {
       files.push(path)
       const k = known.get(path)
       known.delete(path)
-      if (!k || k.size !== st.size || k.mtime !== st.mtimeMs || k.seen - k.mtime < RACY_MS)
-        changed.push({ path, size: st.size, mtime: st.mtimeMs })
+      // ctime, not mtime: a tool can put an old mtime back after an edit, but not an old ctime.
+      if (!k || k.size !== st.size || k.mtime !== st.ctimeMs || k.seen - k.mtime < RACY_MS)
+        changed.push({ path, size: st.size, mtime: st.ctimeMs })
     }
     this.files = files
     return { changed, gone: [...known.values()].map(k => k.id) }

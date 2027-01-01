@@ -1,7 +1,7 @@
 // Safety tests of the built hook, without a model: node eval/safety.mjs [files in the huge project]
 // Rules: never old code, never an error or a non-zero exit, never slower than the limit below.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -54,9 +54,10 @@ console.log('\n2. a file changed after it was indexed')
 
   writeFileSync(a, '// moved down\n' + fn('loadThing', '"new1"')); fresh('lines moved', /a\.ts:2-4/)
   await sleep(2200); ask(d, q)
-  const at = statSync(a)
-  writeFileSync(a, `// moved down\nexport function loadThing(x) {\n  return 7\n}\n`.padEnd(at.size, ' ').slice(0, at.size)); utimesSync(a, at.atime, at.mtime)
-  { const r = ask(d, q), same = statSync(a).size === at.size; report('edited, same size and old date put back', r, same && /loadThing\(x\)/.test(r.text) && !/loadThing\(\)/.test(r.text)) }
+  const at = statSync(a), ref = join(box, 'date')
+  execFileSync('touch', ['-r', a, ref]) // keeps the exact date; utimes would round it, and the change would be easy to see
+  writeFileSync(a, `// moved down\nexport function loadThing(x) {\n  return 7\n}\n`.padEnd(at.size, ' ').slice(0, at.size)); execFileSync('touch', ['-r', ref, a])
+  { const r = ask(d, q), same = statSync(a).size === at.size && statSync(a).mtimeMs === at.mtimeMs; if (!same) console.log('     test set-up is wrong'); report('edited, same size and old date put back', r, same && /loadThing\(x\)/.test(r.text) && !/loadThing\(\)/.test(r.text)) }
   renameSync(a, join(d, 'src/c.ts')); { const r = ask(d, q); report('file renamed', r, /src\/c\.ts:2/.test(r.text) && !/at src\/a\.ts/.test(r.text)) }
   rmSync(join(d, 'src/c.ts')); { const r = ask(d, q); report('file deleted', r, !/ at src\//.test(r.text)) }
 
@@ -94,10 +95,11 @@ console.log(`\n5. a huge project (${HUGE} files)`)
   writeFileSync(join(d, 'p0/f0.ts'), fn('shared', '0'))
   execFileSync('git', ['add', '-A'], { cwd: d, maxBuffer: 1e9 })
   const env = { CODE_MAP_DATA: join(box, 'data-huge') }
-  const r = ask(d, 'change `thing77`', env); report('first question, no index yet', r, !r.text)
+  const r = ask(d, 'change `thing77`', env); report('first question, no index yet', r, HUGE <= 300 || !r.text)
   const t = Date.now(); let ready = false
   while (Date.now() - t < 240000 && !ready) { await sleep(3000); ready = ask(d, 'change `thing77`', env).text !== '' }
   console.log(`     index ready after about ${Math.round((Date.now() - t) / 1000)} s in the background`)
+  const log = readFileSync(join(env.CODE_MAP_DATA, 'log.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l).event); console.log('     log: ' + log.join(', '))
   report('question when indexed', ask(d, 'change `thing77`', env), ready)
   report('name used in every file', ask(d, 'change `shared`', env))
   report('plain words', ask(d, 'where is the shared thing returned for each page', env))

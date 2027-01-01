@@ -4335,8 +4335,8 @@ var Store = class {
       files.push(path);
       const k = known.get(path);
       known.delete(path);
-      if (!k || k.size !== st.size || k.mtime !== st.mtimeMs || k.seen - k.mtime < RACY_MS)
-        changed.push({ path, size: st.size, mtime: st.mtimeMs });
+      if (!k || k.size !== st.size || k.mtime !== st.ctimeMs || k.seen - k.mtime < RACY_MS)
+        changed.push({ path, size: st.size, mtime: st.ctimeMs });
     }
     this.files = files;
     return { changed, gone: [...known.values()].map((k) => k.id) };
