@@ -1,0 +1,5 @@
+{
+ "kind": "distant-caller",
+ "base": "meters",
+ "prompt": "usage() in heatbill/usage.py returns 0 when a reading is missing. That is wrong, it should return None. Please change that."
+}

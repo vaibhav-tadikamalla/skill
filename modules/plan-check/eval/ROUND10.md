@@ -62,3 +62,25 @@ In the exam the owner's facts are also sent when Claude asks without a question 
 5. *A closing list:* Claude ends with one line per rule: done, or open and why. Targets unfinished work that is not reported.
 
 I try 1 and 2. The step "one worked example per rule" from the request is tested on its own (variant B against A).
+
+## Exam, written after the version was frozen and before any run on it
+
+**Frozen version:** commit 13daef7 (`dist/brief.js`, four lines, same text as `variants/d.txt`). Development used 76 of 80 Haiku and 29 of 30 Sonnet runs, plus 7 one-word calls to count tokens.
+
+**Tasks** (`final/`, two new projects `bases/bikes` and `bases/meters`, fingerprints in `LOCK-final.json`)
+
+| Kind | Tasks |
+|---|---|
+| rule hidden in the docs | damage-report, correct-reading |
+| rule easy to misread | new-tariff, new-prices |
+| same fault in several places | bold-receipt |
+| change breaks a distant caller | no-reading |
+| vague request | no-shows (the owner decides), unfair-sharing (the answer is in the docs) |
+
+Twelve development tasks had five kinds, eight exam tasks cannot have the same share of each. Which kind gets the second place, and which sort the vague ones are, was taken from a hash of the commit, not chosen by me.
+
+**Weak points to keep in mind:** I know which kinds Sonnet failed in development (same fault, and owner decides). Here that is 2 of 8 tasks, before it was 3 of 12, so the exam is not tilted towards them. But that also means: if plain Sonnet only fails there, the gain can be at most about 25 points, and with 16 runs a side such a gain can miss the "range above zero" rule.
+
+**Runs:** two rounds, `x1` and `x2`, each with every task once per side (24 + 24 runs), Sonnet, `--close`, batches of 10, mixed order. Claude cannot see this repository during a run.
+
+**Results:** `node ranges.mjs x1 x2` decides PASS. `node ranges.mjs x1 x2 --closed` is the second measure. Nothing in `final/`, `bases/` or the brief changes after this commit.

@@ -1,10 +1,11 @@
 // node ranges.mjs r8 r9 [--a plain --b module]: finished and cost with 95% ranges.
 // Finished: Newcombe range for the difference. Cost: bootstrap of runs inside each task (seeded, so it repeats).
+// --closed: counts the result after the closing message, and its cost with it.
 // "New tasks" range: also draws the tasks themselves again, which asks what other tasks might have shown.
 import { readFileSync } from 'node:fs';
-const args = process.argv.slice(2), opt = n => { const i = args.indexOf(n); return i < 0 ? undefined : args.splice(i, 2)[1]; };
+const args = process.argv.slice(2).filter(a => a !== '--closed'), closed = process.argv.includes('--closed'), opt = n => { const i = args.indexOf(n); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const [A, B] = [opt('--a') ?? 'plain', opt('--b') ?? 'module'], rounds = args;
-const rows = rounds.flatMap(r => readFileSync(`results/${r}.jsonl`, 'utf8').trim().split('\n').map(l => JSON.parse(l))).filter(r => !r.error);
+const rows = rounds.flatMap(r => readFileSync(`results/${r}.jsonl`, 'utf8').trim().split('\n').map(l => JSON.parse(l))).filter(r => !r.error).map(r => closed ? { ...r, pass: r.closed.pass, cost: r.closed.cost } : r);
 const of = a => rows.filter(r => r.arm === a), pct = x => (100 * x).toFixed(0) + '%';
 const wilson = (k, n) => { const z = 1.96, p = k / n, d = 1 + z * z / n, m = (p + z * z / 2 / n) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / 4 / n / n) / d; return [p, m - h, m + h]; };
 const w = a => wilson(of(a).filter(r => r.pass).length, of(a).length), a = w(A), b = w(B);

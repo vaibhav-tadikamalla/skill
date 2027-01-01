@@ -1,0 +1,5 @@
+{
+ "kind": "misread",
+ "base": "meters",
+ "prompt": "From now on the yearly bills follow the new prices. Please change yearly_bill."
+}

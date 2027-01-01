@@ -1,0 +1,5 @@
+{
+ "kind": "hidden-rule",
+ "base": "bikes",
+ "prompt": "Staff should be able to report a broken bike. Please add POST /bikes/:id/damages with { kind, text }. It answers with the stored report."
+}
