@@ -11,3 +11,9 @@
 {"run": "r4_commander_reports.lean+set.1", "ok": true, "reply": 486, "tests": 40, "src": 4, "lint": true, "probe": false}
 {"run": "r4_commander_reports.plain.1", "ok": true, "reply": 1270, "tests": 74, "src": 16, "lint": true, "probe": true}
 {"run": "r4_commander_reports.ponytail.1", "ok": true, "reply": 1373, "tests": 57, "src": 9, "lint": true, "probe": true}
+{"run": "r4_commander_reports.setting.1", "ok": true, "reply": 1842, "tests": 75, "src": 9, "lint": true, "probe": true}
+{"run": "r5_commander_describe.lean+set.1", "ok": true, "reply": 88, "tests": 140, "src": 145, "lint": true, "probe": true}
+{"run": "r5_commander_describe.plain.1", "ok": true, "reply": 1709, "tests": 181, "src": 221, "lint": true, "probe": true}
+{"run": "r5_commander_describe.ponytail.1", "ok": true, "reply": 1192, "tests": 158, "src": 145, "lint": true, "probe": true}
+{"run": "r5_commander_describe.ponytail.2", "ok": true, "reply": 50, "tests": 142, "src": 142, "lint": true, "probe": true}
+{"run": "r5_commander_describe.setting.1", "ok": true, "reply": 1557, "tests": 256, "src": 241, "lint": true, "probe": true}
