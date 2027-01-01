@@ -1,5 +1,5 @@
 // Runs tasks in real Claude Code and checks the result with code.
-//   node eval/run.ts --round r1 --arms builtin,module [--reps 1] [--model haiku] [--only money,times] [--exam 2] [--crowd [--both]] [--dry]
+//   node eval/run.ts --round r1 --arms builtin,module [--reps 1] [--model haiku] [--only money,times] [--max 12] [--crowd [--both]] [--dry]
 // Rows go to eval/runs/<round>/raw.jsonl (not in git) and are copied to eval/results when nothing is missing. The same command again
 // runs only what is missing. After a usage limit no new task is started.
 // One "run" is one chat, that is one claude process. A round may use at most 40.
@@ -23,15 +23,18 @@ const ARMS: Record<string, string[]> = {
 const { values: opt } = parseArgs({
   options: {
     round: { type: 'string' }, arms: { type: 'string', default: 'builtin,module' }, reps: { type: 'string', default: '1' },
-    model: { type: 'string', default: 'haiku' }, only: { type: 'string' }, exam: { type: 'string' },
+    model: { type: 'string', default: 'haiku' }, only: { type: 'string' },
     crowd: { type: 'boolean', default: false }, both: { type: 'boolean', default: false },
-    dry: { type: 'boolean', default: false }, parallel: { type: 'string', default: '8' },
+    dry: { type: 'boolean', default: false }, parallel: { type: 'string', default: '8' }, max: { type: 'string', default: '40' },
   },
 });
 if (!opt.round) throw new Error('--round is needed');
-const { tasks } = !opt.exam ? await import('./tasks/index.ts')
-  : { tasks: (opt.exam === '2' ? await import('./exam2/index.ts') : await import('./exam/index.ts')).exam };
-const chosen = (tasks as Task[]).filter((t) => !opt.only || opt.only.split(',').includes(t.id));
+const practice: Task[] = [...(await import('./tasks/index.ts')).tasks];
+// Exams that were opened are practice from then on. They run only when named with --only.
+const opened: Task[] = [...(await import('./exam/index.ts')).exam, ...(await import('./exam2/index.ts')).exam];
+const only = opt.only?.split(',');
+const chosen = only ? only.map((id) => [...practice, ...opened].find((t) => t.id === id)!) : practice;
+if (chosen.includes(undefined!)) throw new Error('unknown task');
 
 interface Job { task: Task; arm: string; rep: number }
 const jobs: Job[] = [];
@@ -42,9 +45,12 @@ const raw = join(runs, 'raw.jsonl');
 const done = (j: Job) => jsonLines(raw).some((r) => r.task === j.task.id && r.arm === j.arm && r.rep === j.rep && r.model === opt.model && r.errors.length === 0);
 const wanted = [...jobs];
 jobs.splice(0, jobs.length, ...wanted.filter((j) => !done(j)));
+// A batch: the next jobs in order, up to --max chats, so a usage limit costs little.
+let room = Math.min(40, Number(opt.max));
+const batch = jobs.findIndex((j) => (room -= j.task.chats.length) < 0);
+if (batch >= 0) jobs.length = batch;
 const chats = jobs.reduce((n, j) => n + j.task.chats.length, 0);
-console.log(`${jobs.length} task runs, ${chats} chats (limit 40), model ${opt.model}`);
-if (chats > 40) throw new Error('over the limit of 40 chats per round');
+console.log(`${jobs.length} task runs, ${chats} chats in this batch, model ${opt.model}`);
 if (opt.dry) process.exit(0);
 // Longest first keeps the round short; within that the order is random, so no side always goes first.
 jobs.sort((a, b) => b.task.chats.length - a.task.chats.length || Math.random() - 0.5);
@@ -171,4 +177,4 @@ await Promise.all(Array.from({ length: Number(opt.parallel) }, async () => {
 }));
 const missing = wanted.filter((j) => !done(j)).length;
 if (missing === 0) copyFileSync(raw, join(HERE, 'results', `${opt.round}.jsonl`));
-console.log(missing === 0 ? 'round complete' : `${missing} task runs missing, run the same command again${limited ? ' after the usage limit resets' : ''}`);
+console.log(missing === 0 ? 'round complete' : `${missing} task runs left, run the same command again${limited ? ' after the usage limit resets' : ''}`);

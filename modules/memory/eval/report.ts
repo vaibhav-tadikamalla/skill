@@ -44,3 +44,17 @@ if (arms.includes('builtin')) for (const arm of arms.filter((a) => a !== 'builti
   const p = fisher(...split(arm), ...split('builtin'));
   console.log(`\n${arm} against builtin, repeated mistakes: p = ${p.toFixed(4)}${p >= 0.05 ? ' -> no clear difference' : ''}`);
 }
+
+/** Mean with a 95% bootstrap range. */
+function range(xs: number[], digits: number): string {
+  if (xs.length < 2) return xs.length ? xs[0].toFixed(digits) : '-';
+  let seed = 7;
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const means = Array.from({ length: 4000 }, () => mean(xs.map(() => xs[Math.floor(next() * xs.length)]))).sort((a, b) => a - b);
+  return `${mean(xs).toFixed(digits)} (${means[100].toFixed(digits)} to ${means[3900].toFixed(digits)})`;
+}
+console.log('\nLast chat, mean with 95% range\n| side | tasks | new input | written to cache | read from cache | output | cost $ |\n|---|---|---|---|---|---|---|');
+for (const arm of arms) for (const none of [false, true]) {
+  const mine = valid.filter((r) => r.arm === arm && (r.kind === 'none') === none).map((r) => r.last);
+  if (mine.length) console.log(`| ${arm} | ${none ? 'no memory needed' : 'memory needed'}, ${mine.length} | ${['input', 'cacheWrite', 'cacheRead', 'output'].map((k) => range(mine.map((l) => l[k]), 0)).join(' | ')} | ${range(mine.map((l) => l.cost), 4)} |`);
+}
