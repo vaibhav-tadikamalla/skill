@@ -23,9 +23,16 @@ Limits of this design: five tasks and two runs per side is small. A drop of one 
 The tasks were written by the author of the rules, but before any run on them.
 
 ---
-**Note, 2027-01-01 (written when 25 of the 40 runs of round w1 were done).** Round w1 uses the start-up list limit 150.
-The skill test then showed that 150 hides skills (right skill 8 of 20, against 24 of 40 with the normal list), so the setup command now writes 400.
-w1 therefore measures a version we no longer ship. More than 20 runs were done, so w1 is finished as planned and reported separately as "150".
-A new round w2 follows with 30 runs: `plain`, `set400` (setting 400 only), `lean+400` (our rules and 400), same 5 tasks, Sonnet, 2 runs each.
-The pass rule above is unchanged; in w2 `lean+400` takes the place of `lean+set` and `set400` the place of `setting`.
-Rows with 150 and rows with 400 are never mixed, and w2 is compared only with its own plain runs. Ponytail is not run again.
+**Note, 2027-01-01, before round w2.** Round w1 used the start-up list limit 150. The skill test then showed that 150 hides skills
+(right skill 8 of 20, against 24 of 40 with the normal list), so the setup command now writes 400, and w1 measures a version we no longer ship.
+w1 had 19 of 40 runs when a usage limit stopped it, so fewer than half. It is stopped there, and its 19 rows are kept and reported separately as "150".
+(The first version of this note said 25 runs and planned to finish w1. That was a counting mistake: 6 of the 25 had not run.)
+
+Round w2 starts from zero with 40 runs: `plain`, `set400` (setting 400 only), `ponytail`, `lean+400` (our rules and 400). Same 5 tasks, Sonnet, 2 runs each.
+The pass rule above is unchanged; `lean+400` takes the place of `lean+set`, and `set400` the place of `setting`. Rows with 150 and 400 are never mixed.
+
+**One check was wrong and is corrected before w2.** The r4 check demanded that the tests Claude writes also pass on the unchanged upstream library.
+The task never said that. The plain, setting and ponytail runs of w1 fixed a related fault that upstream still has, tested it, and were failed for it.
+lean+set left that fault in and passed. So the mistake favoured our side. The corrected check asks only what the task asks:
+each of the three bugs, put back, must make more tests fail. All four w1 runs pass it (`replay.py` repeats their edits without a model).
+The first scores stay in `results/w1-150.jsonl`, the corrected ones are in `results/w1-150-rescored.jsonl`.

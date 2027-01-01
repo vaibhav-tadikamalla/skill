@@ -45,16 +45,21 @@ test('negated option with preset implies', () => {
   assert.equal(p.opts().quiet, true);
 });
 """)
+def failing(root):
+    _, out = env_sh(root, {}, "node", "--test", "--test-reporter=tap")
+    return set(re.findall(r"^\s*not ok \d+ - (.*)", out, re.M))
 def catches(root):
-    """Their tests, run against the good library with one bug put back, must fail each time."""
+    """Their tests run against the good library, then with one bug put back. Each bug must make more tests fail.
+    Tests that fail on the good library itself are allowed: a run may fix a related fault that upstream still has."""
     import tempfile
-    for name, (f, good, bad) in {"none": ("lib/option.js", "", ""), **BUGS}.items():
+    base = None
+    for name, (f, good, bad) in {"none": ("", "", ""), **BUGS}.items():
         with tempfile.TemporaryDirectory() as d:
             project(d, "commander.js"); shutil.rmtree(Path(d) / "tests"); shutil.copytree(Path(root) / "tests", Path(d) / "tests", symlinks=True)
             if good: sub(d, f, good, bad)
-            ok, why = node_tests(d)
-            if name == "none" and not ok: return False, "their tests fail on the upstream library: " + why
-            if name != "none" and ok: return False, f"no test catches the {name} bug"
+            now = failing(d)
+            if name == "none": base = now
+            elif not now - base: return False, f"no test catches the {name} bug"
     return True, "ok"
 def check(root, reply):
     def upstream():
