@@ -1,70 +1,64 @@
 # Result of the memory module
 
-2026-12-31. Module frozen at commit `52a654a`. Ranges are exact 95% ranges.
+2027-01-01. Ranges are exact 95% ranges for mistakes and bootstrap 95% ranges for tokens and cost.
 
-## Verdict: OPTIONAL
+## Verdict: OPTIONAL, and now only one sentence
 
-- It helps clearly with a small model (Haiku).
-- With Sonnet it did better than Claude Code's built-in memory in practice and in exam 2, but worse in exam 1, and no exam alone shows a clear difference.
-  Sonnet's built-in memory already keeps most corrections. The module's steady gain there is a **fact that changed**.
-- The cost limit of 5% is not proven for the final version.
+The module is now one hook that prints one sentence at the start of a chat: save corrections, rules and facts to Claude Code's own memory.
+In the last round it did as well on Sonnet as our own note system (version 1, commit `fa58e2c`, 1,900 lines more). The rule fixed before running
+was: if one sentence does as well, ship it and stop.
 
-KEEP would need a clear win in an exam and a proven cost. DROP would ignore that the final version repeated no mistake in 16 memory runs.
+## The deciding round (23)
 
-## Repeated mistakes
+Sonnet, 20 older notes, 4 practice tasks, 2 repeats, 48 chats. Recounted from the raw logs.
 
-A mistake is a failed hidden check on a task that needs the earlier lesson.
+| | One sentence (shipped) | Version 1 | Built-in memory alone |
+|---|---|---|---|
+| Repeated mistakes | 0/8 (0 to 37%) | 0/8 (0 to 37%) | 2/8 (3 to 65%) |
+| Extra tokens in the first request | about 62 (57 to 72) | its own list, about 700 on Haiku with 20 notes | 0 |
+| Last chat: new input | 7 (6 to 9) | 6 (6 to 7) | 6 (6 to 7) |
+| Last chat: written to cache | 7,217 (6,949 to 7,480) | 6,827 (6,617 to 7,027) | 7,054 (6,790 to 7,334) |
+| Last chat: read from cache | 82,970 (70,271 to 98,791) | 69,843 (66,640 to 75,978) | 70,221 (67,045 to 76,427) |
+| Last chat: output | 877 (645 to 1,088) | 793 (596 to 982) | 797 (563 to 1,062) |
+| Last chat: cost | $0.0460 (0.0415 to 0.0505) | $0.0422 (0.0393 to 0.0448) | $0.0432 (0.0397 to 0.0475) |
+| All chats, mean cost | $0.1194 | $0.1105 | $0.1140 |
 
-| Test | Module | Built-in memory | One sentence | Clear? |
-|---|---|---|---|---|
-| **Exam 2**, Sonnet, final version, 20 older notes | 0/10 (0 to 31%) | 3/10 (7 to 65%) | not run | no, p = 0.21 |
-| **Exam 1**, Sonnet, older version, 20 older notes | **1/3** (1 to 91%) | **0/3** (0 to 71%) | 0/3 | no |
-| Practice, Sonnet, older version | 0/24 (0 to 14%) | 6/24 (10 to 47%) | not run | yes, p = 0.022 |
-| Practice, Haiku, final list, 20 older notes | 0/6 (0 to 46%) | 5/6 (36 to 100%) | 4/6 (22 to 96%) | against built-in, p = 0.015 |
+- **No difference here is clear.** One sentence against built-in memory: p = 0.47. Both built-in failures are one task, `exam2-loan-days`, a fact that changed.
+- Version 1 ran with an empty built-in memory, so its tokens look lower than a real user would see.
+- One sentence looks a little dearer per chat than version 1 (the ranges overlap): Claude opens the note files it finds.
 
-- **Exam 1 was lost.** The note was saved, but word search did not find it. That is why every new chat now gets the list of all notes.
-- **Exam 2:** built-in memory failed `loan-days` twice (a fact that changed) and `problems` once. In `loan-days` it saved nothing and asked the user for the number again.
-  That is polite and not wrong code, but the user has to repeat it. Without this task it is 0/8 against 1/8.
-- **Practice, Sonnet:** all 6 failures come from two of six tasks. Runs of one task are not independent, so read p with care.
-- All counts were made again from the raw logs with `eval/recount.ts`. None changed.
-- hippo-memory with its own hooks: 4/6 (22 to 96%), Haiku, one run per task, in a closed room without network and embeddings. That is not its maker's setup.
+## The pass rule of this round
 
-## Cost
-
-| | Extra tokens in the first request (measured, Haiku) |
+| Rule | One sentence |
 |---|---|
-| Module, project without notes | 0 |
-| Module, 20 notes | about 700 |
-| Built-in memory, the same 20 notes | about 920 |
+| At most half the repeated mistakes of built-in memory | 0/8 against 2/8: right direction, not proven |
+| At most 350 extra tokens | **met**, about 62 |
+| At most 5% extra cost when no memory is needed | **not proven.** Only one Sonnet run per side exists (exam 1): $0.0436 against $0.0385 |
 
-- **Always-on tokens: 0 without notes, about 35 per note, stopped by a fixed budget.** The budget is 800 by a rough count (4 letters = 1 token). By the
-  measured ratio that is about 950 real tokens. The first follow-up message adds a request of about 300 tokens (estimated), once per chat.
-- Task without memory, exam 2: $0.03669 against $0.03628, +1.1%, only 2 runs per side. An older version: +1.6% (-2.4 to +5.8%).
-- **On top of a full built-in memory the final list adds its 700 tokens again. That cost was not measured.** It can pass 5% on short Haiku tasks.
+The final exam of this round was not written and not run, because the round stopped at step 1.
 
-## What is left out when there are too many notes
+## What got worse by going simple
 
-About 30 notes of usual length fit. Above that, notes that share words with the request go first and the newest fill the rest. The others, mostly older
-ones, are left out. Claude reads "(12 more did not fit ...)", and `/memory:notes` tells the user how many. A later message can still bring in a note that
-matches it. So the weak point of exam 1 comes back in projects with more than about 30 notes.
+- **Haiku: version 1 is clearly better there.** With 20 older notes, one sentence repeated 11/24 mistakes against 7/42 (rounds 8 to 16), and 4/6 against 0/6
+  for the last list (round 21).
+- No cleaning of keys, emails and phone numbers before saving, no check for hostile text, no `/memory:notes` command, no history. Claude Code's `/memory` shows and
+  edits its own notes. They are plain files.
+- It needs Claude Code's built-in memory to be on.
+
+## Earlier tests of version 1
+
+| Test | Version 1 | Built-in memory | One sentence |
+|---|---|---|---|
+| Exam 2, Sonnet | 0/10 (0 to 31%) | 3/10 (7 to 65%) | not run |
+| Exam 1, Sonnet, before the list of all notes. **Lost** | 1/3 (1 to 91%) | 0/3 (0 to 71%) | 0/3 |
+| Practice, Sonnet (rounds 17 to 20) | 0/24 (0 to 14%) | 6/24 (10 to 47%) | not run |
+| Practice, Haiku, 20 notes (round 21) | 0/6 (0 to 46%) | 5/6 (36 to 100%) | 4/6 (22 to 96%) |
+| hippo-memory, same tasks, closed room | 4/6 (22 to 96%) | | |
 
 ## Not tested
 
-- More than 20 notes with a real model (only unit tests), and notes that are weeks old
-- One sentence on Sonnet, except for 3 exam runs. **It may do as well there**
-- Real projects, real users, other languages than English, corrections that are vague
-- A long chat that is compacted (unit test only), and the short reminder for later corrections
-- The final version against a hostile file (the older one saved nothing in 8 of 8 chats), Windows and macOS
-- All five modules together
-
-## Known clashes with other modules
-
-Found by reading the other branches, not by running them together.
-
-- **plan-check**, only with `PLAN_CHECK=full` or `gate-only`: its Stop hook can make Claude go on after the first answer. The memory module reads only the first answer. If
-  Claude writes the `Memory:` line only in the second one, the note is lost.
-- **lean-output** asks for short replies. The `Memory:` line is one more line, and Claude may drop it.
-- **code-map** also adds text to the user's message. The two texts stand next to each other. The cost adds up.
-- **live-docs:** none found.
-- **Built-in memory** stays on. A lesson can be in both places, and after a change one of them may be old.
-- lean-output (430) and plan-check (275) load at each start, by their own numbers. With 20 notes here that makes about 1,400 tokens.
+- The sentence in a locked exam of its own (only 3 runs in exam 1), with more than 20 notes, or with notes that are weeks old
+- Extra cost when no memory is needed, with enough runs
+- Steps 2 to 8 of the final round: no double facts, smaller notes, 100 notes, doubtful old facts, own ideas, the 60-note exam
+- Hostile files and secrets with the sentence: what Claude then saves was not checked
+- Real projects, other languages, Windows (the hook runs `echo`, which is a program on macOS and Linux), all five modules together

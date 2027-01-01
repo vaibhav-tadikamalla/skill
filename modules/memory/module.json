@@ -1,11 +1,10 @@
 {
   "name": "memory",
-  "purpose": "Remembers the user's corrections, decisions and project facts between chats and gives each new chat the list, at most about 800 tokens.",
-  "use_when": ["the user corrects how work is done in this project", "the user states a lasting decision or fact", "a new chat starts in a project that has notes"],
-  "do_not_use_when": ["the request is a one-off", "the code or CLAUDE.md already says it", "the text is a secret"],
+  "purpose": "Makes Claude save the user's corrections, decisions and project facts to Claude Code's own memory, without being asked.",
+  "use_when": ["the user corrects how work is done in this project", "the user states a lasting decision or fact", "a fact changes"],
+  "do_not_use_when": ["Claude Code's built-in memory is switched off", "the text is a secret"],
   "tools": [],
-  "commands": ["/memory:notes"],
-  "hooks": ["SessionStart (compact only)", "UserPromptSubmit", "Stop"],
-  "always_on_tokens": 0,
-  "always_on_tokens_note": "0 in a project without notes. With notes about 35 each, measured about 700 with 20 notes, at most about 950."
+  "hooks": ["SessionStart"],
+  "always_on_tokens": 62,
+  "always_on_tokens_note": "measured: extra tokens in the first request (Sonnet, 8 chats, 57 to 72). Claude Code's own memory list comes on top, with or without this module."
 }

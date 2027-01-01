@@ -1,2 +1,0 @@
-{ "hooks": { "SessionStart": [ { "hooks": [ { "type": "command", "command": "echo", "args": [
-  "When the user corrects your work or mentions a rule, decision or fact about this project, save it to your memory before you finish, even if they do not ask you to remember it." ] } ] } ] } }

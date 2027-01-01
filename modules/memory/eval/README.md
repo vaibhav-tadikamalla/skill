@@ -10,8 +10,7 @@ memory, at no more than 5% extra cost on tasks that need no memory.
 - Each task run has its own empty folder and its own empty Claude settings. No personal skills, plugins or email.
 - One *run* is one chat (one `claude` process). At most 40 per round.
 - Rounds of the same version are counted together. We call a difference real only if Fisher's exact test gives p < 0.05. Otherwise: "no clear difference".
-- Cost on tasks without memory jumps around by itself more than 5%. So we report the measured mean **and** the number of tokens the
-  plugin added, which its log records exactly.
+- Cost on tasks without memory jumps around by itself more than 5%. So we report the measured mean **and** the extra tokens in the first request.
 
 Known limits: small projects, one language, corrections in clear English, a note is reused after minutes and not weeks, and the same person wrote the tasks and the module.
 
@@ -21,7 +20,8 @@ node eval/run.ts --round r1 --arms builtin,module
 node eval/report.ts r1
 ```
 
-`arms/oneline` is approach A from DESIGN.md. It must lose clearly, or we ship it instead.
+Approach A from DESIGN.md, one sentence, ran as the side `oneline` up to round 23. It is the shipped module now, so the side `module` means version 1 in
+rows up to round 23 and the sentence from then on. To run version 1 again, use commit `fa58e2c`.
 
 **hippo-memory** was measured once (round 22), after the user allowed its hooks for this. It ran in a closed room: `arms/hippo.ts` says how. The build and the
 download were deleted afterwards. Limits: one run per task, compiled from source, no embeddings, scripted chats.

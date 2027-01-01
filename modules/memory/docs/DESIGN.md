@@ -1,5 +1,8 @@
 # Design
 
+> **2027-01-01: approach A, one sentence, is shipped.** On Sonnet it did as well as approach B (round 23), and this document said from the start that A
+> wins then. Everything below describes approach B, version 1, commit `fa58e2c`.
+
 ## The real problem
 
 You tell Claude "not like that, here we do it this way". It fixes the code. Next week, in a new chat, it makes the same mistake.

@@ -3,7 +3,6 @@
 // Many use the same everyday words as the tasks (order, user, date, price, page), as real notes do.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Store } from '../src/store.ts';
 
 const NOTES: [name: string, text: string, when: string][] = [
   ['no-new-packages', 'Do not add npm packages without asking, because each one needs a licence review.', 'any change'],
@@ -30,15 +29,8 @@ const NOTES: [name: string, text: string, when: string][] = [
 export const CROWD = NOTES.length;
 export const crowdTexts = NOTES.map(([, text]) => text);
 
-export function crowdModule(config: string, dir: string): void {
-  const store = new Store(join(config, 'memory-notes'));
-  for (const [i, [, text, when]] of NOTES.entries()) {
-    store.add({ project: join(dir, '.git'), text, when_words: when, refs: '[]', source: text, session: `old-${i}`, commit_id: null, created_at: `2026-11-${String(i + 1).padStart(2, '0')}T09:00:00.000Z` }, []);
-  }
-  store.close();
-}
 
-/** The same notes in the form Claude Code's own memory uses: one file each and one index line. */
+/** In the form Claude Code's own memory uses: one file each and one index line. */
 export function crowdBuiltin(config: string, dir: string): void {
   const folder = join(config, 'projects', dir.replace(/[^A-Za-z0-9]/g, '-'), 'memory');
   mkdirSync(folder, { recursive: true });
