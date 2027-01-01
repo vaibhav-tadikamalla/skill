@@ -196,8 +196,11 @@ async function prove() {
 
 async function regrade(rounds) {
   const t = djangoTask(), file = join(here, 'results', 'regrade.jsonl')
+  // Answers graded before are kept; only missing ones are rebuilt.
+  const kept = existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []
   const jobs = rounds.flatMap(round => readFileSync(join(here, 'results', round + '.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(r => r.task === t.name))
-  const out = []
+    .filter(r => !kept.some(k => k.round === r.round && k.arm === r.arm && k.rep === r.rep))
+  const out = [...kept]
   await pool(jobs.map(r => async () => {
     const { root, dir } = copy(t.repo)
     const log = readFileSync(join(work, 'logs', r.round, `${r.task}.${r.arm}.${r.rep}.jsonl`), 'utf8').trim().split('\n').map(l => JSON.parse(l))
