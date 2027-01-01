@@ -1,0 +1,1 @@
+1 write 7963 {'ephemeral_1h_input_tokens': 0, 'ephemeral_5m_input_tokens': 7963} read 12026 out 4 cost 0.001117835
