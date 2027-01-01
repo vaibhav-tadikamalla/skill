@@ -1,0 +1,9 @@
+{
+  "id": "stable-click-greet",
+  "ecosystem": "py",
+  "library": "click",
+  "group": "stable",
+  "trap": "none",
+  "target": "greet.py",
+  "prompt": "Write a click command `greet` in greet.py: it takes a required NAME argument, an option --count (integer, at least 1, default 1) and a flag --shout. It prints \"Hello NAME!\" count times, in capital letters when --shout is given. Use the project's virtual environment in .venv."
+}

@@ -1,0 +1,3 @@
+{"order_id": 1002, "customer": "Mira", "items": [{"sku": "pen", "quantity": 3, "price": 1.5}, {"sku": "book", "quantity": 1, "price": 12.0}]}
+{"order_id": 1001, "customer": "Jonas", "items": [{"sku": "lamp", "quantity": 2, "price": 20.0}]}
+{"order_id": 1003, "customer": "Aiko", "items": [{"sku": "pen", "quantity": 10, "price": 1.5}]}

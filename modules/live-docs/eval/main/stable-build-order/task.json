@@ -1,0 +1,9 @@
+{
+  "id": "stable-build-order",
+  "ecosystem": "py",
+  "library": "networkx",
+  "group": "stable",
+  "trap": "none",
+  "target": "order.py",
+  "prompt": "Write `build_order(deps)` in order.py with networkx. deps maps each package to the list of packages it needs. Return the packages in an order in which we can build them, every package after the ones it needs; if several are possible take them alphabetically. Packages can need each other by mistake, raise a ValueError then. Use the project's virtual environment in .venv."
+}

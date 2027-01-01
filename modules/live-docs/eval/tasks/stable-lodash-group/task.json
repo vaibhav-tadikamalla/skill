@@ -1,0 +1,9 @@
+{
+  "id": "stable-lodash-group",
+  "ecosystem": "ts",
+  "library": "lodash",
+  "group": "stable",
+  "trap": "none",
+  "target": "src/summary.ts",
+  "prompt": "Implement `summarise(rows)` in src/summary.ts using lodash. Rows look like { team: string, points: number }. Return an array of { team, total, best } with one entry per team: total is the sum of points and best is the highest single value. Sort by total from high to low, then by team name. We run the TypeScript files directly with node (v22), there is no build step."
+}

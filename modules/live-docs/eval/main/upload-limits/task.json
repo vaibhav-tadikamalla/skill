@@ -1,0 +1,9 @@
+{
+  "id": "upload-limits",
+  "ecosystem": "js",
+  "library": "js-yaml",
+  "group": "changed",
+  "trap": "silent",
+  "target": "src/limits.ts",
+  "prompt": "Write `canUpload(plan, bytes)` in src/limits.ts. It tells whether a file of that size is allowed for a customer's plan. The limits are in config/plans.yml, read it with js-yaml. A file of exactly the limit is still fine. For a plan we do not have, throw an Error. We run the TypeScript files directly with node (v22), there is no build step."
+}

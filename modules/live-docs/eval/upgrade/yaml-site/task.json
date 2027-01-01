@@ -1,0 +1,13 @@
+{
+  "id": "yaml-site",
+  "ecosystem": "js",
+  "libraries": {
+    "js-yaml": 5
+  },
+  "behaviours": {
+    "shared_settings": true,
+    "empty_overrides": false,
+    "post_dates": true
+  },
+  "prompt": "Upgrade js-yaml to the newest major version and make sure the site still works like before."
+}

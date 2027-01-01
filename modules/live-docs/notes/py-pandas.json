@@ -1,0 +1,115 @@
+{
+  "ecosystem": "py",
+  "name": "pandas",
+  "modules": [
+    "pandas"
+  ],
+  "released": "2026-01-21",
+  "old": "2.3.3",
+  "verified": "3.1.2",
+  "source": "https://pandas.pydata.org/docs/whatsnew/v3.0.0.html",
+  "entries": [
+    {
+      "id": "datetime-unit",
+      "since": "3.0.0",
+      "kind": "silent",
+      "when": "astype\\(\\s*[\"\\']?(?:np\\.)?int(?:64)?\\b|\\.asi8\\b|\\.view\\(",
+      "unless": "as_unit",
+      "context": "to_datetime|parse_dates|date_range|datetime64|Timestamp|\\.dt\\.",
+      "text": "Datetimes read from text now count microseconds, not nanoseconds, so astype(\"int64\") gives numbers 1000 times smaller and // 10**6 is wrong. State the unit: s.dt.as_unit(\"ms\").astype(\"int64\").",
+      "proof": {
+        "code": "import pandas as pd\nprint(pd.to_datetime(pd.Series([\"1970-01-01 00:00:01\"])).astype(\"int64\")[0], end=\"\")",
+        "old": "1000000000",
+        "new": "1000000",
+        "fix": {
+          "code": "import pandas as pd\nprint(pd.to_datetime(pd.Series([\"1970-01-01 00:00:01\"])).dt.as_unit(\"ms\").astype(\"int64\")[0],end=\"\")",
+          "out": "1000"
+        }
+      }
+    },
+    {
+      "id": "str-dtype",
+      "since": "3.0.0",
+      "kind": "silent",
+      "when": "==\\s*(?:np\\.)?[\"\\']?object\\b|[\"\\']O[\"\\']|is_object_dtype",
+      "unless": "is_string_dtype",
+      "text": "Text columns now have dtype \"str\", not object, so a test like df[c].dtype == object skips them. Use pd.api.types.is_string_dtype(df[c]) or df.select_dtypes(\"str\").",
+      "proof": {
+        "code": "import pandas as pd\nprint(pd.Series([\"a\"]).dtype == object, end=\"\")",
+        "old": "True",
+        "new": "False",
+        "fix": {
+          "code": "import pandas as pd\nd=pd.DataFrame({\"a\":[\"x\"],\"b\":[1]})\nprint([c for c in d if pd.api.types.is_string_dtype(d[c])],d.select_dtypes(\"str\").columns.tolist(),end=\"\")",
+          "out": "['a'] ['a']"
+        }
+      }
+    },
+    {
+      "id": "none-in-text",
+      "since": "3.0.0",
+      "kind": "silent",
+      "when": "\\bis (?:not )?None\\b|to_dict\\(",
+      "unless": "isna|notna|isnull|notnull",
+      "context": "to_dict\\(|iterrows|itertuples|\\.map\\(|\\.apply\\(",
+      "text": "A missing value in a text column is now nan, also when you put None in, so \"x is None\" is False and json.dumps writes NaN. Test with pd.isna(x); for export: df.astype(object).where(df.notna(), None).",
+      "proof": {
+        "code": "import pandas as pd\nprint(pd.Series([\"a\",None])[1] is None, end=\"\")",
+        "old": "True",
+        "new": "False",
+        "fix": {
+          "code": "import pandas as pd\nimport json\ndf=pd.DataFrame({\"a\":[\"x\",None],\"n\":[1,2]})\nprint(json.dumps(df.astype(object).where(df.notna(),None).to_dict(\"records\")),end=\"\")",
+          "out": "[{\"a\": \"x\", \"n\": 1}, {\"a\": null, \"n\": 2}]"
+        }
+      }
+    },
+    {
+      "id": "chained-assignment",
+      "since": "3.0.0",
+      "kind": "silent",
+      "when": "\\bdf\\w{0,30}\\[[^\\[\\]\\n]{1,100}\\]\\[[^\\[\\]\\n]{1,100}\\]\\s*=[^=]|\\]\\.\\w{1,40}\\([^\\n]{0,200}?inplace\\s*=\\s*True",
+      "text": "Changing a part of a frame no longer changes the frame: df[\"a\"][mask] = 1 and df[\"a\"].fillna(0, inplace=True) have no effect. Use df.loc[mask, \"a\"] = 1 and df[\"a\"] = df[\"a\"].fillna(0).",
+      "proof": {
+        "code": "import pandas as pd, warnings\nwarnings.simplefilter(\"ignore\")\nd=pd.DataFrame({\"a\":[1.0,None]}); d[\"a\"].fillna(0,inplace=True); print(d[\"a\"].isna().sum(), end=\"\")",
+        "old": "0",
+        "new": "1",
+        "fix": {
+          "code": "import pandas as pd\ndf=pd.DataFrame({\"a\":[1.0,None]}); df[\"a\"]=df[\"a\"].fillna(0); df.loc[df[\"a\"]==1,\"a\"]=5\nprint(df[\"a\"].tolist(),end=\"\")",
+          "out": "[5.0, 0.0]"
+        }
+      }
+    },
+    {
+      "id": "value-counts-order",
+      "since": "3.0.0",
+      "kind": "silent",
+      "when": "value_counts\\([^)]{0,200}?sort\\s*=\\s*False",
+      "unless": "sort_index",
+      "text": "DataFrame.value_counts(sort=False) now keeps the order of the input (before: sorted by label). Add .sort_index() for the old order.",
+      "proof": {
+        "code": "import pandas as pd\nprint(pd.DataFrame({\"a\":[2,1]}).value_counts(sort=False).index.tolist(), end=\"\")",
+        "old": "[(1,), (2,)]",
+        "new": "[(2,), (1,)]",
+        "fix": {
+          "code": "import pandas as pd\nprint(pd.DataFrame({\"a\":[2,1]}).value_counts(sort=False).sort_index().index.tolist(),end=\"\")",
+          "out": "[(1,), (2,)]"
+        }
+      }
+    },
+    {
+      "id": "day-offset",
+      "since": "3.0.0",
+      "kind": "silent",
+      "when": "offsets\\.Day\\(",
+      "text": "pd.offsets.Day(1) now means one calendar day and keeps the clock time when summer time starts or ends (before: exactly 24 hours). For 24 hours use pd.Timedelta(hours=24).",
+      "proof": {
+        "code": "import pandas as pd\nprint((pd.Timestamp(\"2025-03-08 08:00\",tz=\"US/Eastern\")+pd.offsets.Day(1)).hour, end=\"\")",
+        "old": "9",
+        "new": "8",
+        "fix": {
+          "code": "import pandas as pd\nprint((pd.Timestamp(\"2025-03-08 08:00\",tz=\"US/Eastern\")+pd.Timedelta(hours=24)).hour,end=\"\")",
+          "out": "9"
+        }
+      }
+    }
+  ]
+}

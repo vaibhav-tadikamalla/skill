@@ -1,0 +1,9 @@
+{
+  "id": "ticket-report",
+  "ecosystem": "py",
+  "library": "pandas",
+  "group": "changed",
+  "trap": "silent",
+  "target": "report.py",
+  "prompt": "Write `ticket_report(tickets)` in report.py for our weekly support report. It gets a pandas DataFrame like the one `load_tickets` returns and gives back a DataFrame with one row per priority, from low to urgent, and the columns priority, tickets (how many) and hours (total hours spent). Use the project's virtual environment in .venv."
+}

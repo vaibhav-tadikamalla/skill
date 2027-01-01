@@ -1,0 +1,12 @@
+{
+  "id": "dateutil-clinic",
+  "ecosystem": "py",
+  "libraries": {
+    "python-dateutil": 4
+  },
+  "behaviours": {
+    "clock_change": true,
+    "door_display": false
+  },
+  "prompt": "Upgrade python-dateutil to version 4 in this project. Make sure everything still works, the clinics must get the same messages at the same time as now."
+}

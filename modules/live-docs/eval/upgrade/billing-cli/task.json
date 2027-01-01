@@ -1,0 +1,13 @@
+{
+  "id": "billing-cli",
+  "ecosystem": "js",
+  "libraries": {
+    "commander": 15,
+    "bignumber.js": 11
+  },
+  "behaviours": {
+    "vat_by_default": true,
+    "unusable_lines": true
+  },
+  "prompt": "Our dependencies are behind. Upgrade commander and bignumber.js to their latest major versions and make sure the billing tool still does what it did."
+}

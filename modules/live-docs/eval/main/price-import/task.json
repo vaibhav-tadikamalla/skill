@@ -1,0 +1,9 @@
+{
+  "id": "price-import",
+  "ecosystem": "js",
+  "library": "bignumber.js",
+  "group": "changed",
+  "trap": "silent",
+  "target": "src/import.ts",
+  "prompt": "Write `importPrices(text)` in src/import.ts. Shop owners paste a price list into our site, one \"sku;price\" per line, see example.txt. Return { prices, errors }: prices maps each sku to its price as a string with 2 decimals, errors is the list of line numbers (starting at 1) we could not read, so we can show them to the owner. Prices are handled with bignumber.js in this project. We run the TypeScript files directly with node (v22), there is no build step."
+}

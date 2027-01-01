@@ -1,0 +1,13 @@
+{
+  "name": "live-docs",
+  "status": "dropped",
+  "verdict": "DROP",
+  "reason": "Plain Claude Code already passes: 36 of 36 coding tasks and 23 of 24 library upgrades. See docs/RESULT.md.",
+  "include_in_bundle": false,
+  "purpose": "Corrects code written for an old library version, using the version that is really installed.",
+  "use_when": "Do not use. Kept as a record of the experiment.",
+  "do_not_use_when": "Always. Plain Claude Code does this job already.",
+  "tools": [],
+  "hooks": ["PostToolUse: Write|Edit|MultiEdit|Bash"],
+  "always_on_tokens": 0
+}

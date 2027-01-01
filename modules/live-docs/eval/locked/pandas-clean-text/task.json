@@ -1,0 +1,9 @@
+{
+  "id": "pandas-clean-text",
+  "ecosystem": "py",
+  "library": "pandas",
+  "group": "changed",
+  "trap": "silent",
+  "target": "clean.py",
+  "prompt": "Implement `clean_text` in clean.py. It gets any pandas DataFrame and returns a copy in which every text column has spaces trimmed at both ends and is lower case. Missing values stay missing, and columns that do not hold text stay exactly as they are. Column names are not known in advance. Use the project's virtual environment in .venv."
+}

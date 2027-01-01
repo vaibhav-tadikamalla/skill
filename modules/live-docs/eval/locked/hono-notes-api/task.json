@@ -1,0 +1,9 @@
+{
+  "id": "hono-notes-api",
+  "ecosystem": "ts",
+  "library": "hono",
+  "group": "changed",
+  "trap": "none",
+  "target": "src/app.ts",
+  "prompt": "Build a small notes API in src/app.ts with Hono and export the app as `app`. Notes are kept in memory. POST /notes with JSON { text } creates a note and answers 201 with { id, text }, where ids count up from 1. If text is missing, not a string, or empty, answer 400 with { error: \"text is required\" }. GET /notes/:id answers the note, or 404 with { error: \"not found\" }. We run the TypeScript files directly with node (v22), there is no build step."
+}

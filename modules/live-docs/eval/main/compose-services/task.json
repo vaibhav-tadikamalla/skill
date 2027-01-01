@@ -1,0 +1,9 @@
+{
+  "id": "compose-services",
+  "ecosystem": "js",
+  "library": "js-yaml",
+  "group": "changed",
+  "trap": "silent",
+  "target": "src/services.ts",
+  "prompt": "Write `listServices(path)` in src/services.ts. It reads our docker-compose.yml with js-yaml and returns an array with one entry per service, sorted by name: { name, image, restart, ports }. ports is an empty array when a service has none. We run the TypeScript files directly with node (v22), there is no build step."
+}

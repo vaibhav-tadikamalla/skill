@@ -1,0 +1,9 @@
+{
+  "id": "stable-contact-csv",
+  "ecosystem": "js",
+  "library": "papaparse",
+  "group": "stable",
+  "trap": "none",
+  "target": "src/contacts.ts",
+  "prompt": "Write `readContacts(csv)` in src/contacts.ts with papaparse. csv is the text of a file our users export from their address book, see contacts.csv. Return an array of { name, email, tags }, where tags is an array of strings. Leave out people without an email address. We run the TypeScript files directly with node (v22), there is no build step."
+}
