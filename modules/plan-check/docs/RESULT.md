@@ -27,6 +27,8 @@ All parts of the target are met: +10 points, at most +10% cost, no extra cost on
 
 **The gain comes from three tasks**, not from all eight. Without the best one it is +21 points, without the best two +13, without the best three +2. `discount-codes` was not better, perhaps worse.
 
+> **Correction, 2027-01-01.** The `late-fee` gain is partly a fault of my measuring. My runner sends the owner's answer only when Claude's text has a question mark. In three of the four plain runs Claude asked for the missing facts without one, so it never got the answer. Without `late-fee`: plain 17/28, plan-check 36/42, **+25 points (4 to 45)**, cost -1% (-7 to +5). `report-leak` and `split-bill` are real: in the eight plain runs Claude did not mention those faults, with one exception where it said that it had not read the README.
+
 **Exam** (4 locked tasks, Sonnet, once per side): plain 3/4, plan-check 3/4, cost -13%. **No difference in finished tasks.** 8 runs are too few to say more.
 
 **Finish gate** (36 Haiku runs, `eval/GATE-TEST.md`): no fake finishes in 24 tempting runs, so none caught. It interrupted honest work in 3 of 6 runs. Deleted.

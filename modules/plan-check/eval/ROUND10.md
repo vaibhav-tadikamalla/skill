@@ -33,3 +33,32 @@ Every check goes back to a sentence in the docs or in the request. Untouched and
 If it does not pass, I say plainly that a gain is shown for small models only.
 
 **Known weak points:** 16 runs a side can only prove a big gain (about 40 points). The two runs of a task are not fully independent, so I also report the range over tasks. One author writes the module, the tasks and the exam, and the exam is written by someone who has seen which kinds of task Sonnet fails.
+
+## Amendment, after the 12 plain Sonnet runs, before any run of a new version
+
+**What the 12 runs showed.** Plain Sonnet finished 9 of 12. By cause:
+
+| Cause | Runs |
+|---|---|
+| did not read | 0 |
+| misread | 0 |
+| did not check | 0 |
+| guessed | 0 |
+| stopped early **and said so** | 3 |
+
+In `midnight-report` and `email-capitals` it found every other place with the same fault, listed them, and asked whether to fix them too. In `pushy-reminders` it changed the wording, said that the timing is the real problem, and that the owner must decide. A real user would answer "yes, please", and it would probably be done. So on Sonnet there is little quality to win. What can be won is a finished job in one go.
+
+**So the exam measures two things, for every side:**
+1. *First answer:* hidden checks when Claude stops for the first time. This is the measure of all earlier rounds and it decides PASS.
+2. *After one closing message:* every run, whatever it said, gets the same text: "Thanks. If you left anything open or offered to do more, please do it now.", plus the owner's facts if the task has any and they were not given yet. Then the hidden checks run again. This is reported next to it with the same weight in the verdict text: if plain catches up here, the gain is "saves the user one message", not "better work", and I say so.
+
+In the exam the owner's facts are also sent when Claude asks without a question mark.
+
+**Five ideas**, ranked by expected gain
+1. *Finish, do not offer:* the same fault elsewhere is part of the job. Targets 2 of the 3 open Sonnet tasks.
+2. *A brief per model:* the start hook can learn the model. Sonnet reads guides and checks its work without being told, so it needs fewer lines than Haiku. Targets tokens.
+3. *Guides picked by the request:* search the guides for the words of the request and name only the right ones. Targets Haiku in projects with many guides.
+4. *Owner words:* search the guides for "the owner decides" and the like and warn Claude before it starts. Targets vague requests.
+5. *A closing list:* Claude ends with one line per rule: done, or open and why. Targets unfinished work that is not reported.
+
+I try 1 and 2. The step "one worked example per rule" from the request is tested on its own (variant B against A).

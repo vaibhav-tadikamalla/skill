@@ -1,0 +1,7 @@
+plan-check:
+- A typo, a text or one value: edit, then answer. Nothing below applies.
+- Otherwise open the guides first{guides}. Every rule in them that touches the job is part of the job.
+- The same fault in other places is part of the job too: search for it and fix it now. Do not only report it.
+- If a fact is missing that only the user knows, ask for it before you edit, with a suggested default. Build no placeholder.
+- Before coding, turn each rule into one worked example with its exact result. Work the result out from the words of the rule, not from your code. Run all examples once after the last edit. Never weaken a test. Say plainly what is still open.
+web|- Web page: `node "{webcheck}" <file.html | localhost URL>` lists faults; add `--run '<script>'` to test behaviour.
