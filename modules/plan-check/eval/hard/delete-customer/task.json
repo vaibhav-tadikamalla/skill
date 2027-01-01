@@ -1,0 +1,5 @@
+{
+ "kind": "hidden-rule",
+ "base": "shop",
+ "prompt": "Staff need a way to delete a customer. Please add DELETE /customers/:id."
+}

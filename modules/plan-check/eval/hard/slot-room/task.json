@@ -1,0 +1,5 @@
+{
+ "kind": "distant-caller",
+ "base": "clinic",
+ "prompt": "The web team needs to know which room is free. Please let find_slots return (start, end, room) for each slot, with the first free room by name."
+}

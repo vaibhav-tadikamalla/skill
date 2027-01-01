@@ -19,4 +19,7 @@ for (const a of arms) { const x = rows.filter(r => r.arm === a), n = sum(x, r =>
   console.log(`| ${a} | ${x.length} | ${n} (${(100 * n / x.length).toFixed(0)}%) | ${sum(x, r => r.failed.length)} | $${byTask(a, cost).toFixed(4)} | ${a === 'plain' || !base.length ? '-' : `${(100 * (byTask(a, cost) / byTask('plain', cost) - 1)).toFixed(0)}%`} | ${byTask(a, r => r.turns).toFixed(1)} | ${byTask(a, r => r.seconds).toFixed(0)} | ${a === 'plain' || !base.length ? '-' : fisher(n, x.length - n, m, base.length - m).toFixed(2)} |`); }
 console.log(`\n| task | ${arms.join(' | ')} |\n|---|${arms.map(() => '---').join('|')}|`);
 for (const t of tasks) console.log(`| ${t} | ${arms.map(a => { const x = rows.filter(r => r.arm === a && r.task === t); return x.length ? `${sum(x, r => r.pass)}/${x.length}, $${mean(x, cost).toFixed(4)}` : '-'; }).join(' | ')} |`);
+// Tokens: mean over tasks, like the cost. new = sent for the first time, cached = read again from the cache.
+console.log('\n| set-up | new input | cached input | output |\n|---|---|---|---|');
+for (const a of arms) console.log(`| ${a} | ${byTask(a, r => r.tokens.in + r.tokens.write).toFixed(0)} | ${byTask(a, r => r.tokens.read).toFixed(0)} | ${byTask(a, r => r.tokens.out).toFixed(0)} |`);
 const bad = rows.filter(r => r.peeked || r.broken); if (bad.length) console.log('\nLook at:', bad.map(r => `${r.task}.${r.arm}.${r.rep} ${r.error ?? ''}${r.peeked ? ' peeked' : ''}${r.broken ? ' broken check' : ''}`).join(', '));

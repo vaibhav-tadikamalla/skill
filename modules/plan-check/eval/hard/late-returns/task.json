@@ -1,0 +1,5 @@
+{
+ "kind": "misread-rule",
+ "base": "shop",
+ "prompt": "Returns that come too late must be refused. Please build that in."
+}

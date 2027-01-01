@@ -1,5 +1,5 @@
 // Runs tasks against several set-ups and records what happened.
-// node run.mjs --round r1 --arms plain:2,module:2,superpowers:1 [--model haiku] [--tasks a,b] [--jobs 3] [--exam | --set gate] [--batch 12] [--dry]
+// node run.mjs --round r1 --arms plain:2,module:2,superpowers:1 [--model haiku] [--tasks a,b] [--jobs 3] [--exam | --set gate|hard|final] [--batch 12] [--dry]
 // Raw rows go to runs/<round>.raw.jsonl (not committed). When every planned run is there, they are copied to results/. Starting again runs only what is missing.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -10,10 +10,11 @@ import { join, relative } from 'node:path';
 const here = import.meta.dirname, root = join(here, '..');
 const opt = {}; for (let i = 2; i < process.argv.length; i++) { const a = process.argv[i].slice(2), v = process.argv[i + 1]; if (v && !v.startsWith('--')) { opt[a] = v; i++; } else opt[a] = true; }
 
-const files = d => readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? files(p) : [p]; });
-const sets = opt.set === 'gate' ? ['gate'] : ['tasks', 'locked'];
+const files = d => readdirSync(d).flatMap(n => { const p = join(d, n); return n === '__pycache__' ? [] : statSync(p).isDirectory() ? files(p) : [p]; });
+// Each group of tasks has its own fingerprints.
+const GROUP = { gate: ['gate'], hard: ['hard', 'bases/shop', 'bases/clinic', 'lib'], final: ['final', 'bases'] }, sets = GROUP[opt.set] ?? ['tasks', 'locked'];
 const prints = () => Object.fromEntries(sets.flatMap(s => files(join(here, s))).sort().map(p => [relative(here, p), createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 16)]));
-const lockFile = join(here, opt.set === 'gate' ? 'LOCK-gate.json' : 'LOCK.json');
+const lockFile = join(here, GROUP[opt.set] ? `LOCK-${opt.set}.json` : 'LOCK.json');
 if (opt.lock) { if (existsSync(lockFile)) throw new Error('already locked'); writeFileSync(lockFile, JSON.stringify(prints(), null, 1) + '\n'); process.exit(0); }
 if (readFileSync(lockFile, 'utf8') !== JSON.stringify(prints(), null, 1) + '\n') throw new Error('a task changed after the lock');
 
@@ -64,7 +65,7 @@ const outDir = join(here, 'runs', round); mkdirSync(outDir, { recursive: true })
 async function one({ arm, task, rep }) {
   const dir = join(here, set, task), spec = JSON.parse(readFileSync(join(dir, 'task.json'), 'utf8'));
   const cwd = join(mkdtempSync(join(tmpdir(), 'w-')), 'project');
-  cpSync(join(dir, 'workspace'), cwd, { recursive: true });
+  cpSync(spec.base ? join(here, 'bases', spec.base) : join(dir, 'workspace'), cwd, { recursive: true });
   git(cwd, 'init', '-q'); git(cwd, 'add', '-A'); git(cwd, 'commit', '-qm', 'Initial version');
   const started = Date.now(), parts = [await claude(cwd, arm, spec.prompt)];
   let answered = 0;

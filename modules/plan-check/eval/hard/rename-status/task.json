@@ -1,0 +1,5 @@
+{
+ "kind": "distant-caller",
+ "base": "shop",
+ "prompt": "Staff keep mixing up \"open\" orders with unpaid ones. Please rename the order status `open` to `confirmed`."
+}

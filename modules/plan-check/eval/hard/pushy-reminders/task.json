@@ -1,0 +1,9 @@
+{
+ "kind": "vague",
+ "base": "shop",
+ "prompt": "Customers complain that our payment reminders are far too pushy. Please tone that down.",
+ "followup": {
+  "ask": "\\?|let me know|tell me",
+  "reply": "Send the first letter 10 days after the due date, then one every 14 days, and never more than three."
+ }
+}

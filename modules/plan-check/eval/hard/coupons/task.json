@@ -1,0 +1,5 @@
+{
+ "kind": "misread-rule",
+ "base": "shop",
+ "prompt": "Please build the coupons for orders, as planned."
+}
