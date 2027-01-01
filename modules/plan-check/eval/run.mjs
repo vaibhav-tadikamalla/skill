@@ -61,7 +61,8 @@ function claude(cwd, arm, prompt, resume) {
   if (a.dir) args.push('--plugin-dir', join(kit, a.dir));
   if (resume) args.push('--resume', resume);
   return new Promise(done => {
-    const p = spawn('claude', args, { cwd, env: { ...base, ...a.env }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 600_000 });
+    // Claude sees an empty folder where this repository is, so it cannot come across the hidden checks.
+    const p = spawn('unshare', ['-m', 'sh', '-c', 'mount -t tmpfs none "$0" && exec claude "$@"', join(here, '../../..'), ...args], { cwd, env: { ...base, ...a.env }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 600_000 });
     let out = '', err = ''; p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);
     p.on('close', () => { try { done(JSON.parse(out)); } catch { done({ is_error: true, result: '', error: (err || out).slice(-400) }); } });
   });
