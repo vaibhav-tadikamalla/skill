@@ -21,3 +21,11 @@ Right = the expected skill is called in the first four turns. If the short list 
 
 Limits of this design: five tasks and two runs per side is small. A drop of one or two passes can be luck, and so can equal passes.
 The tasks were written by the author of the rules, but before any run on them.
+
+---
+**Note, 2027-01-01 (written when 25 of the 40 runs of round w1 were done).** Round w1 uses the start-up list limit 150.
+The skill test then showed that 150 hides skills (right skill 8 of 20, against 24 of 40 with the normal list), so the setup command now writes 400.
+w1 therefore measures a version we no longer ship. More than 20 runs were done, so w1 is finished as planned and reported separately as "150".
+A new round w2 follows with 30 runs: `plain`, `set400` (setting 400 only), `lean+400` (our rules and 400), same 5 tasks, Sonnet, 2 runs each.
+The pass rule above is unchanged; in w2 `lean+400` takes the place of `lean+set` and `set400` the place of `setting`.
+Rows with 150 and rows with 400 are never mixed, and w2 is compared only with its own plain runs. Ponytail is not run again.
