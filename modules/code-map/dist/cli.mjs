@@ -4909,8 +4909,11 @@ function useLines(linker, store, d, room) {
     if (!list.length) return;
     const files = /* @__PURE__ */ new Map();
     for (const x of list) files.set(x.path, [...files.get(x.path) ?? [], x]);
+    const side = (p) => TEST.test(p) || /(^|\/)migrations\//.test(p);
+    const all = files.size, tests = all > max ? [...files.keys()].filter(side) : [];
+    for (const p of tests) files.delete(p);
     const sorted = [...files].sort((a, b) => Number(TEST.test(a[0])) - Number(TEST.test(b[0])) || a[0].localeCompare(b[0]));
-    out2.push([`  ${label}: ${list.length} line${list.length > 1 ? "s" : ""} in ${files.size} file${files.size > 1 ? "s" : ""}`]);
+    out2.push([`  ${label}: ${list.length} line${list.length > 1 ? "s" : ""} in ${all} file${all > 1 ? "s" : ""}`]);
     let i2 = 0;
     for (; i2 < Math.min(sorted.length, max); i2++) {
       const [path, xs] = sorted[i2];
@@ -4936,12 +4939,15 @@ function useLines(linker, store, d, room) {
       }
       out2.push(rows);
     }
-    if (i2 < sorted.length) dropped = true;
-    if (i2 < sorted.length) out2.push([`    +${sorted.length - i2} more files not listed`]);
+    const rest = sorted.length - i2;
+    if (rest || tests.length) {
+      dropped = true;
+      out2.push([`    not listed: ${[rest && `${rest} more file${rest > 1 ? "s" : ""}`, tests.length && `${tests.length} test or migration file${tests.length > 1 ? "s" : ""}`].filter(Boolean).join(", ")}`]);
+    }
   };
   show(u.sure, "used by", whole ? Infinity : 14);
   show(u.unsure, "not sure (same name, link unproven)", whole ? Infinity : 6);
-  show(u.text, "in comments or strings", whole ? Infinity : 3);
+  show(u.text, "in comments or strings", whole ? Infinity : 0);
   if (u.docs.length) foot.push(`  in other files: ${[...new Set(u.docs.map((x) => `${clean(x.path)}:${x.line}`))].slice(0, 8).join(", ")}${u.docs.length > 8 ? `, +${u.docs.length - 8} more` : ""}`);
   if (u.other) foot.push(`  left out: ${u.other} lines where the name means a different definition`);
   if (u.cut) foot.push("  very common name: the list is incomplete");

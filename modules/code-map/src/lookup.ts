@@ -126,8 +126,12 @@ function useLines(linker: Linker, store: Store, d: DefRow, room: number): { uses
     if (!list.length) return
     const files = new Map<string, Use[]>()
     for (const x of list) files.set(x.path, [...(files.get(x.path) ?? []), x])
+    // A list that can not be complete names no tests or migrations: the reader has to search for those anyway.
+    const side = (p: string) => TEST.test(p) || /(^|\/)migrations\//.test(p)
+    const all = files.size, tests = all > max ? [...files.keys()].filter(side) : []
+    for (const p of tests) files.delete(p)
     const sorted = [...files].sort((a, b) => Number(TEST.test(a[0])) - Number(TEST.test(b[0])) || a[0].localeCompare(b[0]))
-    out.push([`  ${label}: ${list.length} line${list.length > 1 ? 's' : ''} in ${files.size} file${files.size > 1 ? 's' : ''}`])
+    out.push([`  ${label}: ${list.length} line${list.length > 1 ? 's' : ''} in ${all} file${all > 1 ? 's' : ''}`])
     let i = 0
     for (; i < Math.min(sorted.length, max); i++) {
       const [path, xs] = sorted[i]!
@@ -147,12 +151,12 @@ function useLines(linker: Linker, store: Store, d: DefRow, room: number): { uses
       if ([...out.flat(), ...rows].join('\n').length > room) { dropped = true; break }
       out.push(rows)
     }
-    if (i < sorted.length) dropped = true
-    if (i < sorted.length) out.push([`    +${sorted.length - i} more files not listed`])
+    const rest = sorted.length - i
+    if (rest || tests.length) { dropped = true; out.push([`    not listed: ${[rest && `${rest} more file${rest > 1 ? 's' : ''}`, tests.length && `${tests.length} test or migration file${tests.length > 1 ? 's' : ''}`].filter(Boolean).join(', ')}`]) }
   }
   show(u.sure, 'used by', whole ? Infinity : 14)
   show(u.unsure, 'not sure (same name, link unproven)', whole ? Infinity : 6)
-  show(u.text, 'in comments or strings', whole ? Infinity : 3)
+  show(u.text, 'in comments or strings', whole ? Infinity : 0)
   if (u.docs.length) foot.push(`  in other files: ${[...new Set(u.docs.map(x => `${clean(x.path)}:${x.line}`))].slice(0, 8).join(', ')}${u.docs.length > 8 ? `, +${u.docs.length - 8} more` : ''}`)
   if (u.other) foot.push(`  left out: ${u.other} lines where the name means a different definition`)
   if (u.cut) foot.push('  very common name: the list is incomplete')

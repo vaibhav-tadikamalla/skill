@@ -199,7 +199,7 @@ test('keeps answers inside the budget and free of control characters', async () 
     await p.store.refresh()
     const a = answer(p.store, 'rename `hot`')
     assert.ok(a.length < BUDGET_CHARS + 400, String(a.length))
-    assert.match(a, /more files not listed/)
+    assert.match(a, /not listed: \d+ more files/)
     assert.doesNotMatch(a, /[\u001b\u202e]/)
   } finally { p.done() }
 })
