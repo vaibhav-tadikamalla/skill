@@ -1,0 +1,5 @@
+{
+  "name": "thrifty",
+  "owner": { "name": "vaibhav-tadikamalla" },
+  "plugins": [{ "name": "thrifty", "source": "./plugin", "description": "The same coding work for less: tested rules, a code map for large projects, and a profile that fits the model." }]
+}
