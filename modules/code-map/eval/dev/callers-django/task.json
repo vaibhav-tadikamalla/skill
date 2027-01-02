@@ -1,0 +1,5 @@
+{
+  "repo": "django",
+  "kind": "callers",
+  "prompt": "Make the argument of `django.utils.http.http_date` required and keyword-only: `http_date(*, epoch_seconds)`. Passing None explicitly must still mean \"now\". Fix every caller in the code and in the tests."
+}

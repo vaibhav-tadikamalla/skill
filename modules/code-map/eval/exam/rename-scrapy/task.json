@@ -1,0 +1,5 @@
+{
+  "repo": "scrapy",
+  "kind": "rename",
+  "prompt": "Rename `failure_to_exc_info` to `exc_info_from_failure` everywhere it is used in the code and the tests. No alias for the old name."
+}

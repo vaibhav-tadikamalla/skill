@@ -1,0 +1,5 @@
+{
+  "repo": "outline",
+  "kind": "find",
+  "prompt": "When a customer's webhook endpoint keeps failing, we eventually switch that webhook off by ourselves. Which method makes that decision, and which two environment settings control it?\n\nEnd your reply with one JSON object on its own line, like this: {\"method\": \"name\", \"file\": \"path\", \"settings\": [\"NAME\", \"NAME\"]}"
+}

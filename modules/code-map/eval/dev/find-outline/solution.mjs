@@ -1,0 +1,1 @@
+export const solve = () => '{"method": "checkAndDisableSubscription", "file": "plugins/webhooks/server/tasks/DeliverWebhookTask.ts", "settings": ["WEBHOOK_FAILURE_TIME_WINDOW", "WEBHOOK_FAILURE_RATE_THRESHOLD"]}'

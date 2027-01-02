@@ -1,0 +1,4 @@
+Notes on cost in this environment: every step sends the whole conversation again, so a few larger steps cost less than many small ones.
+- One search pattern can look for several names at once, and several files or line ranges can be read in the same step.
+- When the same mechanical edit is needed in many files, one script (sed, perl or python) followed by one look at `git diff` replaces reading and editing each file.
+- Search results and files already shown above are still valid and do not need a second look.

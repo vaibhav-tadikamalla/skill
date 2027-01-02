@@ -1,0 +1,5 @@
+{
+  "repo": "hono",
+  "kind": "rename",
+  "prompt": "Rename the helper function `parseBody` in src/utils/body.ts to `parseFormBody`, everywhere it is used, tests included. The `parseBody` method on the request object is public API and must keep its name. Type checking must still pass."
+}

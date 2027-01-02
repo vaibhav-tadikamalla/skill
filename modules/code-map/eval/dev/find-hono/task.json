@@ -1,0 +1,5 @@
+{
+  "repo": "hono",
+  "kind": "find",
+  "prompt": "Somewhere in this repo, secrets such as passwords and tokens are compared in constant time. Which function does that, where is it defined, and which non-test source files call it?\n\nEnd your reply with one JSON object on its own line, like this: {\"function\": \"name\", \"file\": \"path\", \"callers\": [\"path\", \"path\"]}"
+}

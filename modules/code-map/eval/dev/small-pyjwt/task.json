@@ -1,0 +1,5 @@
+{
+  "repo": "pyjwt",
+  "kind": "small",
+  "prompt": "In jwt/utils.py, `is_pem_format` and `is_ssh_key` only accept bytes. Make both accept str as well as bytes, update their type hints, and add a test for each in tests/test_utils.py."
+}

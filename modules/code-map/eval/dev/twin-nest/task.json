@@ -1,0 +1,5 @@
+{
+  "repo": "nest",
+  "kind": "twin",
+  "prompt": "In the microservices package, when a request arrives for a pattern that no handler is registered for, the client waits forever instead of getting the \"no matching message handler\" error. We saw it over Redis: the error reply goes out without the id of the request, so the client can not match it. A request must never be left without an answer the client can match. Find the cause and fix it completely."
+}

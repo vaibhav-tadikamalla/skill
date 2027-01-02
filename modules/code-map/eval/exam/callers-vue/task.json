@@ -1,0 +1,5 @@
+{
+  "repo": "core",
+  "kind": "callers",
+  "prompt": "`createFunctionExpression` in the compiler takes three trailing positional arguments: newline, isSlot, loc. Replace them with one optional options object as the third argument, `{ newline, isSlot, loc }`, keeping the same defaults. Fix every caller. Type checking and the compiler tests must still pass."
+}

@@ -1,0 +1,5 @@
+{
+  "repo": "django",
+  "kind": "twin",
+  "prompt": "Dumping the same data twice can give different files: in serialized output, the values of a many-to-many field come in whatever order the database returns them. We saw it with `serializers.serialize(\"json\", ...)`. Serialized output must always be stable: keep the order the related queryset or model already defines, and use the primary key to break ties. Fix it completely."
+}

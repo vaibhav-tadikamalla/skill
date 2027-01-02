@@ -1,0 +1,5 @@
+{
+  "repo": "nest",
+  "kind": "twin",
+  "prompt": "`new ParseIntPipe({ optional: true })` lets `undefined` through, but rejects `null` with \"Validation failed (numeric string is expected)\". With `optional: true` a missing value, `undefined` or `null`, must be passed on as it is. Find the cause and fix it completely."
+}

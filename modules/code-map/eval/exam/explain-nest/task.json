@@ -1,0 +1,5 @@
+{
+  "repo": "nest",
+  "kind": "explain",
+  "prompt": "For an HTTP request that reaches a controller route, how does this framework run guards, interceptors and pipes around the handler, and what happens when one of them throws? Explain it in a few sentences and list the source files (not tests) that do this work.\n\nEnd your reply with one JSON object on its own line, like this: {\"files\": [\"path\", \"path\"]}"
+}
