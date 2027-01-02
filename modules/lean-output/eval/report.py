@@ -31,3 +31,13 @@ for a in arms:
     few = min(len(x[t]) for x in (by[a], base) for t in T) < 2
     head = f"\n{a} vs {base_arm}, same tasks: cost {d:+.1%}  cheaper on {sum(mean([r['cost'] for r in by[a][t]]) < mean([r['cost'] for r in base[t]]) for t in T)}/{len(T)} tasks"
     print(head + ("  (only 1 run on some tasks: no interval, treat as a hint)" if few else f"  90% interval [{lo:+.1%}, {hi:+.1%}]  " + ("no clear difference" if lo < 0 < hi else "clear")))
+print("\ntokens per run, mean [90% interval]; change against " + base_arm)
+keys = {"inp": "input", "cache_write": "cache write", "cache_read": "cache read", "out": "output"}
+for k, name in keys.items():
+    for a in arms:
+        T = [t for t in tasks if by[a][t]]; V = {t: [r[k] or 0 for r in by[a][t]] for t in T}
+        v = sorted(mean([mean(random.choices(V[t], k=len(V[t]))) for t in T]) for _ in range(2000)); line = f"{name:<12}{a:<10}{mean([mean(V[t]) for t in T]):>9.0f} [{v[100]:.0f}, {v[-101]:.0f}]"
+        if a != base_arm and base and all(base[t] for t in T):
+            B = {t: [r[k] or 0 for r in base[t]] for t in T}; d = lambda f: sum(mean(f(V[t])) for t in T) / max(sum(mean(f(B[t])) for t in T), 1) - 1
+            w = sorted(d(lambda x: random.choices(x, k=len(x))) for _ in range(2000)); line += f"   {d(list):+.1%} [{w[100]:+.1%}, {w[-101]:+.1%}]"
+        print(line)
