@@ -48,7 +48,7 @@ It looks promising on hard tasks and is shorter, but it also cost more, and a fe
 Development: 76 Haiku and 29 Sonnet runs. Small numbers, so these are hints, not proof. Details: `docs/ITERATIONS.md`.
 
 - **Worked:** "the same fault in other places is part of the job, fix it now". With the line 4/4, without it 0/4.
-- **Worked:** "open the guides first". With it 5/5, without it 1/3. The list of file names was not needed (3/3 without).
+- **Worked:** "open the guides first". With it 6/7, without it 1/3. The list of file names was not needed (3/3 without).
 - **Unclear:** "stop and ask before you edit". With it 3/4, without it 2/4.
 - **Failed:** one worked example per rule before coding. 8/10 finished with and without, but 33% more cost. `discount-codes` still failed.
 - **Not needed in these tests:** the line about checks (2/2 without it) and the line about the page check (3/3 without it).

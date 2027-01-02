@@ -17,7 +17,7 @@
 - If the job needs a decision that only the user can make (an amount, a limit, how often), stop and ask before you edit anything, with a suggested default. Do not do the easy half, and build no placeholder.
 ```
 
-**If you must cut, keep in this order** (few runs each, so a hint): same fault (4/4 with, 0/4 without), guides (5/5 with, 1/3 without), ask first (3/4 with, 2/4 without), typo line (saves cost on tiny fixes only).
+**If you must cut, keep in this order** (few runs each, so a hint): same fault (4/4 with, 0/4 without), guides (6/7 with, 1/3 without), ask first (3/4 with, 2/4 without), typo line (saves cost on tiny fixes only).
 
 ## With lean-output
 Read from its `JOIN.md`, which says that plan-check wins conflicts. Its three-line short set fits. Nothing was run together.
