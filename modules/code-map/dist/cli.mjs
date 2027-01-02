@@ -5029,6 +5029,14 @@ function densest(linker, d, queries, size) {
   }
   return d.line + at;
 }
+function outside(linker, d) {
+  const u = linker.uses(d);
+  return u.cut ? [] : u.sure.filter((x) => !TEST.test(x.path) && !isImport(x.text) && !(x.path === d.path && x.line >= d.line && x.line <= d.end));
+}
+var usedAt = (store, near) => near.length ? ["  used at:", ...near.slice(0, 4).map((x) => {
+  const f = enclosing(store, x);
+  return `    ${clean(x.path)}:${x.line}${f ? ` (in ${cut(full(f), 60)})` : ""}`;
+}), ...near.length > 4 ? [`    +${near.length - 4} more`] : []] : [];
 function likely(store, prompt, linker, limit = 5) {
   const total = Math.max(1, store.size());
   const terms = searchWords(prompt).slice(0, 60).map((w) => {
@@ -5076,12 +5084,8 @@ function likely(store, prompt, linker, limit = 5) {
     const from = d.end - d.line < 30 ? d.line : densest(linker, d, terms.map((t) => t.q), 24);
     b.code = source(linker, d.path, from, Math.min(d.end, from === d.line ? d.end : from + 23), i2 ? 1e3 : 1500);
     b.now = now(linker, d);
-    const u = linker.uses(d);
-    const near = u.cut ? [] : u.sure.filter((x) => !TEST.test(x.path) && !isImport(x.text) && !(x.path === d.path && x.line >= d.line && x.line <= d.end));
-    if (near.length) b.foot.push("  used at:", ...near.slice(0, 4).map((x) => {
-      const f = enclosing(store, x);
-      return `    ${clean(x.path)}:${x.line}${f ? ` (in ${cut(full(f), 60)})` : ""}`;
-    }), ...near.length > 4 ? [`    +${near.length - 4} more`] : []);
+    const near = outside(linker, d);
+    b.foot.push(...usedAt(store, near));
     if (!add(b)) return void add(short);
     if (i2 < 2 && near.length <= 2) for (const x of near) {
       const f = enclosing(store, x);
@@ -5090,6 +5094,7 @@ function likely(store, prompt, linker, limit = 5) {
       const from2 = f.end - f.line < 24 ? f.line : Math.max(f.line, x.line - 8);
       c.code = source(linker, f.path, from2, Math.min(f.end, from2 + 23), 1100);
       c.now = now(linker, f);
+      c.foot.push(...usedAt(store, outside(linker, f)));
       add(c);
     }
   });
@@ -5228,7 +5233,7 @@ var HINT = `Notes on cost in this environment: every step sends the whole conver
 - One search pattern can look for several names at once, and several files or line ranges can be read in the same step.
 - When the same mechanical edit is needed in many files, one script (sed, perl or python) followed by one look at \`git diff\` replaces reading and editing each file.
 - Search results and files already shown above are still valid and do not need a second look.
-- Tests: run only those of the code you changed, once, after formatting. Keep the output: \`cmd > /tmp/test.log 2>&1; tail -5 /tmp/test.log\`. To see more, search that file instead of running the tests again.
+- Tests: run only those of the code you changed, once, after formatting. Keep the output in a new file: \`T=$(mktemp); cmd > $T 2>&1; tail -5 $T; echo $T\`. To see more, search that file instead of running the tests again.
 - Who uses a function, class or constant: \`node "${fileURLToPath2(import.meta.url)}" uses NAME [NAME...]\` lists every caller. Useful once the cause of a bug is known: the fix may be needed in other callers or copies too.`;
 var log = (event, data = {}) => {
   try {

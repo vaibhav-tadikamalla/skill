@@ -231,6 +231,13 @@ function densest(linker: Linker, d: DefRow, queries: string[], size: number): nu
   return d.line + at
 }
 
+/** Proven uses of a definition, without tests, imports and itself. */
+function outside(linker: Linker, d: DefRow): Use[] {
+  const u = linker.uses(d)
+  return u.cut ? [] : u.sure.filter(x => !TEST.test(x.path) && !isImport(x.text) && !(x.path === d.path && x.line >= d.line && x.line <= d.end))
+}
+const usedAt = (store: Store, near: Use[]) => near.length ? ['  used at:', ...near.slice(0, 4).map(x => { const f = enclosing(store, x); return `    ${clean(x.path)}:${x.line}${f ? ` (in ${cut(full(f), 60)})` : ''}` }), ...(near.length > 4 ? [`    +${near.length - 4} more`] : [])] : []
+
 /** Best definitions for a prompt that names no code. Silent unless several different words agree. */
 export function likely(store: Store, prompt: string, linker: Linker, limit = 5): Block[] {
   const total = Math.max(1, store.size())
@@ -274,9 +281,8 @@ export function likely(store: Store, prompt: string, linker: Linker, limit = 5):
     const from = d.end - d.line < 30 ? d.line : densest(linker, d, terms.map(t => t.q), 24)
     b.code = source(linker, d.path, from, Math.min(d.end, from === d.line ? d.end : from + 23), i ? 1000 : 1500)
     b.now = now(linker, d)
-    const u = linker.uses(d)
-    const near = u.cut ? [] : u.sure.filter(x => !TEST.test(x.path) && !isImport(x.text) && !(x.path === d.path && x.line >= d.line && x.line <= d.end))
-    if (near.length) b.foot.push('  used at:', ...near.slice(0, 4).map(x => { const f = enclosing(store, x); return `    ${clean(x.path)}:${x.line}${f ? ` (in ${cut(full(f), 60)})` : ''}` }), ...(near.length > 4 ? [`    +${near.length - 4} more`] : []))
+    const near = outside(linker, d)
+    b.foot.push(...usedAt(store, near))
     if (!add(b)) return void add(short)
     // Used in one or two places only: what happens there is probably part of the answer.
     if (i < 2 && near.length <= 2) for (const x of near) {
@@ -286,6 +292,7 @@ export function likely(store: Store, prompt: string, linker: Linker, limit = 5):
       const from = f.end - f.line < 24 ? f.line : Math.max(f.line, x.line - 8)
       c.code = source(linker, f.path, from, Math.min(f.end, from + 23), 1100)
       c.now = now(linker, f)
+      c.foot.push(...usedAt(store, outside(linker, f)))
       add(c)
     }
   })
