@@ -52,3 +52,8 @@ Hook retries: a second call for the same file or command after the hook acted.
 - Candidate `new` = the three steps in fewer words + think + test line + reply line + "if one edit fails, resend only that one" (the fix for the long chat). It is a bundle; no single change in it was compared on its own after this. Left of the 80: 3 task runs (r1, r3, r5) and the second long chat (6).
 - Conflicts with plan-check: step 1 says "relevant files", so reading docs first fits in it; "no more checks" means after the last edit passed, as in plan-check.
 - Hook: it never acted on Haiku, so nothing shows that it pays for itself. By the rule above it is deleted before the exam.
+- F3 (3 runs): the candidate passed r1 and r3. On r5 the check said "missing test, types or docs", but everything was there: the type test was in a new file and the check only looks in the old one. The check stays as it is; the run counts as not passed. Cost on these three tasks: +27% [+9, +52] against today's version on Haiku.
+- Second long chat, with the candidate: $0.0161 against $0.0177 (-9%), commands and edits 12.5k characters against 16.9k. One chat per side, so only a hint. It misses the same hidden check as before.
+- 80 of 80 development runs are used.
+- Before the first exam run two checks were made less strict, because they asked for more than the task says: e2 accepts new cases in an existing test, e5 accepts new test files. Nothing else in the exam changed.
+- The Haiku numbers speak against the candidate on cost. It still goes to the exam: on Sonnet the number of requests was the same with and without our rules, so Haiku may not tell us what Sonnet does. The exam decides.

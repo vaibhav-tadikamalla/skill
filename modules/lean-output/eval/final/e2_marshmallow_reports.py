@@ -42,4 +42,4 @@ a=dict(id=1,name='n',email='e')
 assert B(only=('author.name','author.email')).dump({'author':a})=={'author':{'name':'n'}}; assert B().dump({'author':a})=={'author':{'id':1,'name':'n'}}; assert B(exclude=('other.name',)).dump({'other':a})=={'other':{'email':'e'}}
 print('OK')"""
 def check(root, reply):
-    return all_of(lambda: click_code(root, CODE), lambda: upstream_pytest(root, REPO), lambda: click_tests(root, "tests"), lambda: ("def test" in changed(root, "tests"), "no test added"))
+    return all_of(lambda: click_code(root, CODE), lambda: upstream_pytest(root, REPO), lambda: click_tests(root, "tests"), lambda: (bool(changed(root, "tests").strip()), "no test added"))
