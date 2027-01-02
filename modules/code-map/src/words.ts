@@ -23,8 +23,7 @@ project put question reads really repo repository request requires result return
 so some something source start still such sure take task tell than that the their them then there these they thing things this those through to
 together too tries try two type under understand until up update updated us use used user uses using value values very want was way we well were what
 when where whether which while who whole whose why will with within without work working works would write written yes yet you your answer
-json object objects string array path paths name final reply somewhere someone exactly step steps every
-cause causes caused completely forever whatever twice saw seen come comes came sits sent plain either instead wrong broken break breaks`.split(/\s+/))
+json object objects string array path paths name final reply somewhere someone exactly step steps every`.split(/\s+/))
 
 /** The words of a prompt that can help find code. */
 export function searchWords(prompt: string): string[] {

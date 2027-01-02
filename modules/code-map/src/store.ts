@@ -9,7 +9,7 @@ import { extract, langOf, type Import } from './extract.ts'
 import { words } from './words.ts'
 
 // Raise when the meaning of stored rows changes; an older index is then rebuilt.
-const SCHEMA = 2
+const SCHEMA = 1
 const MAX_BYTES = 512 * 1024
 // A file edited this soon after indexing may keep the same time, so it is read again.
 const RACY_MS = 2000
@@ -36,8 +36,6 @@ export function git(root: string, args: string[], okCodes: number[] = [0]): stri
 export function projectRoot(cwd: string): string | undefined {
   try { return realpathSync(git(cwd, ['rev-parse', '--show-toplevel']).replace(/\n$/, '')) } catch { return undefined }
 }
-
-const hash = (b: Buffer) => createHash('sha1').update(b).digest('base64')
 
 const IGNORED = /(^|\/)(node_modules|vendor|third_party|dist|build|out|coverage|\.next)\/|\.min\.[cm]?js$|\.d\.ts$/
 
@@ -67,22 +65,18 @@ export class Store {
   private create() {
     this.db.exec(`BEGIN IMMEDIATE;
       DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS defs; DROP TABLE IF EXISTS search;
-      CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT UNIQUE, size INT, mtime REAL, seen REAL, hash TEXT, imports TEXT);
+      CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT UNIQUE, size INT, mtime REAL, seen REAL, imports TEXT);
       CREATE TABLE defs(id INTEGER PRIMARY KEY, file INT, name TEXT, kind TEXT, parent TEXT, line INT, end INT, sig TEXT);
       CREATE INDEX defs_name ON defs(name); CREATE INDEX defs_file ON defs(file);
       CREATE VIRTUAL TABLE search USING fts5(name, path, doc, body, content='', contentless_delete=1, tokenize='porter unicode61');
       PRAGMA user_version=${SCHEMA}; COMMIT`)
   }
 
-  private hashOf(path: string): string {
-    try { return hash(readFileSync(join(this.root, path))) } catch { return '' }
-  }
-
   /** Files that differ from the index. Costs one stat per source file. */
   pending(): { changed: { path: string; size: number; mtime: number }[]; gone: number[] } {
-    const known = new Map<string, { id: number; size: number; mtime: number; seen: number; hash: string }>()
-    for (const r of this.db.prepare('SELECT id, path, size, mtime, seen, hash FROM files').all() as any[]) known.set(r.path, r)
-    const changed = [], files = [], settled: { id: number; seen: number }[] = []
+    const known = new Map<string, { id: number; size: number; mtime: number; seen: number }>()
+    for (const r of this.db.prepare('SELECT id, path, size, mtime, seen FROM files').all() as any[]) known.set(r.path, r)
+    const changed = [], files = []
     for (const path of sourceFiles(this.root)) {
       const st = lstatSync(join(this.root, path), { throwIfNoEntry: false })
       if (!st?.isFile() || st.size > MAX_BYTES) continue
@@ -90,21 +84,10 @@ export class Store {
       const k = known.get(path)
       known.delete(path)
       // ctime, not mtime: a tool can put an old mtime back after an edit, but not an old ctime.
-      if (!k || k.size !== st.size || k.mtime !== st.ctimeMs) changed.push({ path, size: st.size, mtime: st.ctimeMs })
-      // Indexed right after it was written, as in a fresh clone: the time proves nothing, so compare the text.
-      else if (k.seen - k.mtime < RACY_MS) {
-        const seen = Date.now()
-        if (this.hashOf(path) === k.hash) settled.push({ id: k.id, seen })
-        else changed.push({ path, size: st.size, mtime: st.ctimeMs })
-      }
+      if (!k || k.size !== st.size || k.mtime !== st.ctimeMs || k.seen - k.mtime < RACY_MS)
+        changed.push({ path, size: st.size, mtime: st.ctimeMs })
     }
     this.files = files
-    if (settled.length) try {
-      const set = this.db.prepare('UPDATE files SET seen=? WHERE id=?')
-      this.db.exec('BEGIN IMMEDIATE')
-      for (const s of settled) set.run(s.seen, s.id)
-      this.db.exec('COMMIT')
-    } catch { /* another process is writing; the next request checks again */ try { this.db.exec('ROLLBACK') } catch { /* nothing was open */ } }
     return { changed, gone: [...known.values()].map(k => k.id) }
   }
 
@@ -117,16 +100,16 @@ export class Store {
     for (const c of changed) {
       const seen = Date.now()
       try {
-        const bytes = readFileSync(join(this.root, c.path)), text = bytes.toString('utf8')
-        facts.push({ ...c, seen, hash: hash(bytes), ...(await extract(c.path, text)) })
-      } catch { facts.push({ ...c, seen, hash: '', defs: [], imports: [] }) }
+        const text = readFileSync(join(this.root, c.path), 'utf8')
+        facts.push({ ...c, seen, ...(await extract(c.path, text)) })
+      } catch { facts.push({ ...c, seen, defs: [], imports: [] }) }
     }
     const db = this.db
     const oldId = db.prepare('SELECT id FROM files WHERE path=?')
     const dropSearch = db.prepare('DELETE FROM search WHERE rowid IN (SELECT id FROM defs WHERE file=?)')
     const dropDefs = db.prepare('DELETE FROM defs WHERE file=?')
     const dropFile = db.prepare('DELETE FROM files WHERE id=?')
-    const addFile = db.prepare('INSERT INTO files(path,size,mtime,seen,hash,imports) VALUES(?,?,?,?,?,?)')
+    const addFile = db.prepare('INSERT INTO files(path,size,mtime,seen,imports) VALUES(?,?,?,?,?)')
     const addDef = db.prepare('INSERT INTO defs(file,name,kind,parent,line,end,sig) VALUES(?,?,?,?,?,?,?)')
     const addSearch = db.prepare('INSERT INTO search(rowid,name,path,doc,body) VALUES(?,?,?,?,?)')
     const drop = (id: number) => { dropSearch.run(id); dropDefs.run(id); dropFile.run(id) }
@@ -136,7 +119,7 @@ export class Store {
       for (const f of facts) {
         const old = oldId.get(f.path) as { id: number } | undefined
         if (old) drop(old.id)
-        const id = addFile.run(f.path, f.size, f.mtime, f.seen, f.hash, JSON.stringify(f.imports)).lastInsertRowid
+        const id = addFile.run(f.path, f.size, f.mtime, f.seen, JSON.stringify(f.imports)).lastInsertRowid
         const pathWords = words(f.path)
         for (const d of f.defs) {
           const row = addDef.run(id, d.name, d.kind, d.parent, d.line, d.end, d.sig).lastInsertRowid

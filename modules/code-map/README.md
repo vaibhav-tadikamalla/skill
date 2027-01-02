@@ -4,7 +4,8 @@ A Claude Code plugin. When you send a request, it looks up the code you are talk
 and the places that use it, so Claude searches less. Works for TypeScript, JavaScript and Python in git projects.
 
 **Use it in large projects.** In projects of about 2,600 files and more, tasks cost 25% less (90% range 15% to 32%, Haiku,
-22 runs). At 430 files and below no gain is proven. It does not finish more tasks, and some tasks took longer.
+22 runs). A second exam on Sonnet in two other large projects gave 25% too, and it was faster (20 runs).
+At 430 files and below no gain is proven. It does not finish more tasks.
 All numbers and limits: [docs/RESULT.md](docs/RESULT.md).
 
 ## Install
@@ -20,7 +21,7 @@ claude --plugin-dir /path/to/modules/code-map
 - Before each request it checks which files changed and re-reads only those, so each answer is current when it is given.
 - It adds 1,500 to 2,600 tokens to a request about code (at most about 4,300): the code, who uses it, and what it is not sure about.
 - It adds one short note, 156 tokens, at the start of a session.
-- In projects with fewer than 60 source files it stays silent. Change this with `CODE_MAP_MIN_FILES`; 400 is a better limit.
+- In projects with fewer than 400 source files it stays silent. Change this with `CODE_MAP_MIN_FILES`.
 - It uses no network and writes nothing in your project. Its index is in the plugin's data folder.
 
 ## Ask it yourself

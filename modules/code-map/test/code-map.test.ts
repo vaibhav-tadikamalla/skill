@@ -1,14 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { extract } from '../src/extract.ts'
-import { afterEdit } from '../src/edit.ts'
 import { answer, BUDGET_CHARS, codeNames } from '../src/lookup.ts'
-import { Seen } from '../src/session.ts'
 import { projectRoot, Store } from '../src/store.ts'
 import { Linker, mention } from '../src/uses.ts'
 import { searchWords, words } from '../src/words.ts'
@@ -116,7 +114,7 @@ test('a method with the same name is not a use, and docs and comments are listed
     const u = new Linker(p.store).uses(p.store.named('send').find(d => d.path === 'src/a.ts')!)
     assert.deepEqual(u.sure.map(x => x.line), [1, 4])
     assert.deepEqual([u.other, u.text.length, u.docs.map(x => x.path)], [1, 1, ['README.md']])
-    assert.match(answer(p.store, 'rename `send`'), /Complete: a whole-word grep/)
+    assert.match(answer(p.store, 'rename `send`'), /covers every line/)
   } finally { p.done() }
 })
 
@@ -199,7 +197,7 @@ test('keeps answers inside the budget and free of control characters', async () 
     await p.store.refresh()
     const a = answer(p.store, 'rename `hot`')
     assert.ok(a.length < BUDGET_CHARS + 400, String(a.length))
-    assert.match(a, /not listed: \d+ more files/)
+    assert.match(a, /more files not listed/)
     assert.doesNotMatch(a, /[\u001b\u202e]/)
   } finally { p.done() }
 })
@@ -247,53 +245,4 @@ test('the hook adds context, and stays quiet when small, off or broken', () => {
       assert.equal(r.status, 0); assert.equal(r.stdout, ''); assert.equal(r.stderr, '')
     }
   } finally { p.done(); rmSync(data, { recursive: true }) }
-})
-
-test('a chat is not shown the same code twice, and gets only what changed', async () => {
-  const body = (x: string) => `export function load(id: string) {\n  const first = id.trim()\n  ${x}\n  return first\n}\n`
-  const p = project({ 'src/a.ts': body('const second = 1'), 'src/b.ts': "import { load } from './a'\n\nexport const x = load('1')\n" })
-  try {
-    await p.store.refresh()
-    const seen = new Seen()
-    const ask = async () => { await p.store.refresh(); return answer(p.store, 'change `load`', seen) }
-    assert.match(await ask(), /const first = id\.trim/)
-    assert.equal(await ask(), '')
-    p.write('src/a.ts', body('const second = 2'))
-    const changed = await ask()
-    assert.match(changed, /3\t  const second = 2/)
-    assert.match(changed, /1 line shown above is no longer there/)
-    assert.doesNotMatch(changed, /const first/)
-    p.write('src/a.ts', body('const second = 1'))
-    assert.match(await ask(), /const second = 1/)
-    p.write('src/b.ts', "import { load } from './a'\n\nexport const x = load('1')\nexport const y = load('2')\n")
-    const more = await ask()
-    assert.match(more, /load\('2'\)/)
-    assert.doesNotMatch(more, /const first/)
-    seen.clear()
-    assert.match(await ask(), /const first = id\.trim/)
-  } finally { p.done() }
-})
-
-test('after an edit, copies of the old code and other callers are named once', async () => {
-  const copy = (name: string) => `export function ${name}(rows: Row[]) {\n  const visible = rows.filter(isVisible)\n  const sorted = sortRowsByDate(visible)\n  return formatRows(sorted, 'short')\n}\n`
-  const p = project({
-    'src/a.ts': copy('listA'), 'src/b.ts': copy('listB'),
-    'src/fmt.ts': 'export function formatRows(rows: Row[], style: string) {\n  return rows.map(style)\n}\n',
-    'src/c.ts': "import { formatRows } from './fmt'\n\nexport const c = formatRows([], 'long')\n",
-  })
-  try {
-    const edit = async (file: string, from: string, to: string, seen: Seen) => {
-      const s = readFileSync(join(p.root, file), 'utf8')
-      p.write(file, s.replace(from, to)); await p.store.refresh()
-      return afterEdit(p.store, { file_path: join(p.root, file), old_string: from, new_string: to }, seen)
-    }
-    const seen = new Seen()
-    const from = '  const sorted = sortRowsByDate(visible)', to = '  const sorted = sortRowsByDate(visible.slice())'
-    assert.match(await edit('src/a.ts', from, to, seen), /similar code[^\n]*\n {4}src\/b\.ts:\d+ \(listB\)/)
-    assert.equal(await edit('src/b.ts', from, to, seen), '')
-    const sig = await edit('src/fmt.ts', 'formatRows(rows: Row[], style: string)', 'formatRows(rows: Row[], style: string, max: number)', new Seen())
-    assert.match(sig, /formatRows is also used at:/)
-    assert.match(sig, /src\/c\.ts:3/)
-    assert.equal(afterEdit(p.store, { file_path: '/etc/hosts.py', old_string: 'a', new_string: 'b' }, seen), '')
-  } finally { p.done() }
 })

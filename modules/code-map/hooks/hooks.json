@@ -5,9 +5,6 @@
     ],
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command", "command": "node", "args": ["--disable-warning=ExperimentalWarning", "${CLAUDE_PLUGIN_ROOT}/dist/cli.mjs", "prompt"], "timeout": 10 }] }
-    ],
-    "PostToolUse": [
-      { "matcher": "Edit", "hooks": [{ "type": "command", "command": "node", "args": ["--disable-warning=ExperimentalWarning", "${CLAUDE_PLUGIN_ROOT}/dist/cli.mjs", "edit"], "timeout": 5 }] }
     ]
   }
 }

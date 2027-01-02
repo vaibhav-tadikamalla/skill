@@ -158,3 +158,33 @@ Rules: `eval/FINAL.md`. Corrections made during the round, all before the exam:
 - **Three v1 runs had a silent map.** The fresh copy was less than two seconds old, so the index counted every file as changed.
   The runner now waits. The three runs are kept in `results/f1-silent.jsonl` and were repeated.
 - One of those three hit the 15 minute limit: Claude had started the whole Django suite and then waited with `sleep 900`.
+
+## What was changed, one step at a time (Haiku, 77 of 80 runs used)
+Cents per run / seconds / passed. Few runs in each cell, so one cell proves nothing.
+
+| Task | Plain | v1 (shipped) | c1 small map | c2 + no repeats, alert | c3 + test advice, `uses` | c4 sharper alert | c5 shorter lists | c6 new file for test output |
+|---|---|---|---|---|---|---|---|---|
+| callers-redirect | 1.41 / 52 / 2 of 2 | 0.82 / 114 / 2 of 2 | 1.23 / 34 / 1 of 1 | 1.13 / 72 / 1 of 1 | 0.96 / 29 / 1 of 1 | 0.99 / 69 / 2 of 2 | 1.23 / 38 / 2 of 2 | 0.85 / 47 / 2 of 2 |
+| twin-django | 2.29 / 98 / 2 of 2 | 1.95 / 85 / 2 of 2 | 3.34 / 142 / 1 of 1 | 2.78 / 105 / 1 of 1 | 1.82 / 75 / 1 of 1 | 3.81 / 168 / 2 of 2 | 1.71 / 66 / 2 of 2 | 2.52 / 96 / 2 of 2 |
+| twin-wagtail | 1.92 / 264 / 2 of 2 | 1.49 / 200 / 2 of 2 | 1.14 / 208 / 1 of 1 | 1.36 / 261 / 1 of 1 | | 1.27 / 168 / 2 of 2 | 1.23 / 202 / 1 of 1 | 1.42 / 162 / 2 of 2 |
+| twin-pipes | 0.97 / 61 / 2 of 2 | 0.78 / 54 / **1 of 2** | | | | 0.88 / 95 / 2 of 2 | | 0.77 / 57 / 2 of 2 |
+| callers-django | 1.43 / 181 / 2 of 2 | | | | | 0.86 / 100 / 3 of 3 | | 0.99 / 171 / 2 of 2 |
+
+On the four hard tasks v1 cost 24% less than plain, and no new build was clearly cheaper than v1. **That was a warning, and I went to the exam anyway.**
+
+## Five ideas nobody had tried here
+From reading the 10 most expensive runs (`callers-django` 8 times, `explain-outline` 2 times). Their cost comes from many small steps:
+lint, format and test again, search again, read files one by one.
+
+1. **After an edit, name similar code elsewhere.** Tried. Names every copy in 5 tasks without a model; speaks after about 4 of 10 edits. Never spoke in the exam.
+2. **After a changed call, name the other callers.** Tried, as part of 1.
+3. **Keep test output in a file, format before testing.** Tried. Promising on the slow task, not proven. A fixed file name was a mistake:
+   chats running at the same time overwrote each other. Fixed in c6.
+4. Name other definitions with the same name in the map. Tried in c1, no effect seen.
+5. Send only what this chat has not seen. Tried: six requests 33,980 to 7,399 characters. Not measured with a model.
+
+## What to remember
+- "Which lines did Claude mention later?" is a bad way to decide what to cut. Lines it did not mention had still saved it a reading step.
+- Saving 1,000 tokens in the map is worth less than one extra step.
+- If someone goes on: start from v1, keep its full text, and add **one** of the unproven parts at a time: no repeats, or the test advice.
+  The code is in commit `b0ccca3`.
