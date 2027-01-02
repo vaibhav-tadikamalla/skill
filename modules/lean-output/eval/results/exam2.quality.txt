@@ -1,0 +1,36 @@
+new+400: check passed 8/10, faults caught 58/66, unnamed behaviour 20/24, own tests that fail on our reference 25; e1-e4 per run: test lines 132, source lines 51, reply 1266
+    e1_marshmallow_aliases.new+400.1 9 missed [] | probes failed ['any iterable, schema used twice']
+    e1_marshmallow_aliases.new+400.2 9 missed [] | probes failed ['any iterable, schema used twice']
+    e2_marshmallow_reports.new+400.1 4 missed [] | probes failed None
+    e2_marshmallow_reports.new+400.2 4 missed [] | probes failed None
+    e3_express_problem.new+400.1 9 missed ['text status is allowed'] | probes failed ['a code without a standard text still has a title']
+    e3_express_problem.new+400.2 10 missed [] | probes failed ['a code without a standard text still has a title']
+    e4_express_cookie_defaults.new+400.1 6 missed ['clearCookie takes a default expires', 'no TypeError', 'arrays are accepted', 'null is refused'] | probes failed []
+    e4_express_cookie_defaults.new+400.2 7 missed ['no TypeError', 'arrays are accepted', 'null is refused'] | probes failed []
+old+400: check passed 8/10, faults caught 52/66, unnamed behaviour 21/24, own tests that fail on our reference 15; e1-e4 per run: test lines 90, source lines 45, reply 354
+    e1_marshmallow_aliases.old+400.1 9 missed [] | probes failed ['any iterable, schema used twice']
+    e1_marshmallow_aliases.old+400.2 9 missed [] | probes failed ['a plain string is not split into letters']
+    e2_marshmallow_reports.old+400.1 3 missed ['dotted attribute only one level deep'] | probes failed None
+    e2_marshmallow_reports.old+400.2 3 missed ['dotted attribute only one level deep'] | probes failed None
+    e3_express_problem.old+400.1 9 missed ['text status is allowed'] | probes failed ['a code without a standard text still has a title']
+    e3_express_problem.old+400.2 9 missed ['text status is allowed'] | probes failed []
+    e4_express_cookie_defaults.old+400.1 5 missed ['clearCookie: defaults win over the call', 'clearCookie takes a default expires', 'no TypeError', 'arrays are accepted', 'null is refused'] | probes failed []
+    e4_express_cookie_defaults.old+400.2 5 missed ['clearCookie: defaults win over the call', 'clearCookie takes a default expires', 'no TypeError', 'arrays are accepted', 'null is refused'] | probes failed []
+plain: check passed 8/10, faults caught 59/66, unnamed behaviour 23/24, own tests that fail on our reference 21; e1-e4 per run: test lines 142, source lines 50, reply 1351
+    e1_marshmallow_aliases.plain.1 9 missed [] | probes failed []
+    e1_marshmallow_aliases.plain.2 9 missed [] | probes failed []
+    e2_marshmallow_reports.plain.1 4 missed [] | probes failed None
+    e2_marshmallow_reports.plain.2 4 missed [] | probes failed None
+    e3_express_problem.plain.1 10 missed [] | probes failed []
+    e3_express_problem.plain.2 9 missed ['text status is allowed'] | probes failed ['a code without a standard text still has a title']
+    e4_express_cookie_defaults.plain.1 7 missed ['no TypeError', 'arrays are accepted', 'null is refused'] | probes failed []
+    e4_express_cookie_defaults.plain.2 7 missed ['no TypeError', 'arrays are accepted', 'null is refused'] | probes failed []
+ponytail: check passed 8/10, faults caught 55/66, unnamed behaviour 23/24, own tests that fail on our reference 14; e1-e4 per run: test lines 96, source lines 41, reply 1121
+    e1_marshmallow_aliases.ponytail.1 9 missed [] | probes failed ['a plain string is not split into letters']
+    e1_marshmallow_aliases.ponytail.2 9 missed [] | probes failed []
+    e2_marshmallow_reports.ponytail.1 4 missed [] | probes failed None
+    e2_marshmallow_reports.ponytail.2 4 missed [] | probes failed None
+    e3_express_problem.ponytail.1 9 missed ['text status is allowed'] | probes failed []
+    e3_express_problem.ponytail.2 9 missed ['text status is allowed'] | probes failed []
+    e4_express_cookie_defaults.ponytail.1 6 missed ['clearCookie: defaults win over the call', 'no TypeError', 'arrays are accepted', 'null is refused'] | probes failed []
+    e4_express_cookie_defaults.ponytail.2 5 missed ['clearCookie: defaults win over the call', 'clearCookie takes a default expires', 'no TypeError', 'arrays are accepted', 'null is refused'] | probes failed []

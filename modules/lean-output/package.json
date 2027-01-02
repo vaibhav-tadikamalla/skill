@@ -1,0 +1,9 @@
+{
+  "name": "lean-output",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "build": "tsc", "test": "tsc && node --test test/*.test.js" },
+  "devDependencies": { "@types/node": "^22", "typescript": "^5" }
+}

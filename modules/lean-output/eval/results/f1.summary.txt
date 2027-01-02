@@ -1,0 +1,18 @@
+side         runs pass  cut   cost  input cache-write cache-read output  reply tests  src acted retries
+old+400        10    9    0 0.0242     21       43833     368383  23571    579   155   74     0       0
+guard+400       7    6    1 0.0304     49       45165    1019297  22300   1716   210   85     0       0
+short+400       6    5    1 0.0303     48       45033    1068405  21231   1489   195   76     0       0
+quality+400    10    9    1 0.0290     45       45064     917518  21595   1705   227   96     0       0
+
+cost per task, cents
+r1_click_aliases        old+400 2.7 4.3  guard+400 3.3  short+400 4.7  quality+400 3.4 3.6F
+r2_click_regressions    old+400 2.5F 1.4  guard+400 ~2.0 2.4F  short+400 ~1.8F 1.9  quality+400 ~2.7 2.3
+r3_commander_requires   old+400 2.1 1.9  guard+400 2.9 2.8  short+400 2.3  quality+400 3.2 2.5
+r4_commander_reports    old+400 1.0 1.3  guard+400 1.8  short+400 1.6  quality+400 1.3 1.7
+r5_commander_describe   old+400 2.8 4.4  guard+400 6.1  short+400 5.9  quality+400 3.8 4.5
+old+400 against short+400: -25.8% [-34.9%, -16.7%]
+old+400 against quality+400: -16.4% [-27.2%, -5.5%]
+guard+400 against old+400: +33.8% [+19.5%, +52.4%]
+guard+400 against short+400: -0.7% [-2.2%, +0.8%]
+guard+400 against quality+400: +11.9% [+6.7%, +17.6%]
+quality+400 against short+400: -11.3% [-15.5%, -7.0%]

@@ -1,0 +1,15 @@
+# first request, prompt 'Reply with ok.', empty folder, 2027-01-01
+## haiku
+plain     19868
+set400    18735
+setting   17963
+lean      20296
+lean+400  19167
+lean+set  18391
+## sonnet
+plain     19673
+set400    18542
+setting   17766
+lean      20103
+lean+400  18968
+lean+set  18194

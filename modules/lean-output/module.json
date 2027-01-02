@@ -1,0 +1,17 @@
+{
+  "name": "lean-output",
+  "purpose": "Finish coding work at lower cost: small complete changes, few turns, short replies, optional shorter start-up skill list.",
+  "use_when": "Always on for coding sessions: writing, fixing, testing, building, reviewing.",
+  "do_not_use_when": "The user wants long teaching answers all session. Set LEAN_OUTPUT=off.",
+  "tools": [],
+  "hooks": [
+    "SessionStart",
+    "SubagentStart"
+  ],
+  "always_on_tokens": 430,
+  "always_on_tokens_note": "measured: rules only, +428 on Haiku and +430 on Sonnet in the first request. With the optional setup at its shipped limit of 400, a session starts 701 tokens smaller than plain (Haiku 19,167 against 19,868; Sonnet 18,968 against 19,673). The older 1,480 was for limit 150, no longer used.",
+  "commands": [
+    "/lean-output:setup on|off|status (typed by the user, not in the skill list)"
+  ],
+  "measured": "Sonnet, real work, rules + setting 400 against plain. Final exam on 2 new projects: -40.2% cost [-42.5, -37.5], as many tasks passed (8/10 and 8/10; the 2 misses are a fault in our check on every side). Older round w2: -34.9% [-38.4, -31.2], 10/10. Price: its tests caught 52 of 66 planted faults, plain's 59. The setting alone: no clear difference. See docs/RESULT.md."
+}
