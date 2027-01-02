@@ -1,0 +1,3 @@
+{"round": "f1", "task": "callers-redirect", "kind": "callers", "arm": "v1", "rep": 2, "model": "haiku", "pass": true, "pass_fixed": true, "cost": 0.0149651, "turns": 21, "ms": 64928, "setup_ms": 4885, "input": 28, "cache_write": 31721, "cache_read": 469710, "output": 7842, "used": false}
+{"round": "f1", "task": "twin-django", "kind": "twin", "arm": "v1", "rep": 2, "model": "haiku", "pass": true, "pass_fixed": true, "cost": 0.03261084, "turns": 27, "ms": 132609, "setup_ms": 5913, "input": 54, "cache_write": 47890, "cache_read": 1085044, "output": 24354, "used": false}
+{"round": "f1", "task": "twin-django", "kind": "twin", "arm": "v1", "rep": 1, "model": "haiku", "pass": false, "pass_fixed": false, "setup_ms": 4718, "used": false, "why": "no result: "}
