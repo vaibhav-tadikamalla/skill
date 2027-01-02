@@ -1,6 +1,6 @@
 # Final exam: plan and pass rules, written and locked before the first run
 
-**Sides.** Sonnet: `plain`, `lean` (lean-output alone, commit 6558b40), `thrifty` (this plugin, standard profile), `rivals` (Ponytail 5.4.0 together with CodeGraph 1.6.7, each set up as its own installer does it).
+**Sides.** Sonnet: `plain`, `lean` (lean-output alone, commit 6558b40: its rules, without its optional skill-list setting), `thrifty` (this plugin, standard profile), `rivals` (Ponytail 5.4.0 together with CodeGraph 1.6.7, each set up as its own installer does it).
 Haiku: `plain`, `thrifty` (small profile). Two runs per task and side: 8 tasks x 6 sides x 2 = 96 runs, in batches of 12. Effort medium, same Claude Code version, each run alone in its own room.
 
 **Tasks** (`exam/`), all new, in five open-source projects that no module and no practice task used:
@@ -17,7 +17,7 @@ Haiku: `plain`, `thrifty` (small profile). Two runs per task and side: 8 tasks x
 | e8_sql_reports | sqlglot, 192 | Python | three planted bugs, told as user reports |
 
 **A task is finished** when the hidden check passes: it runs the finished project, never reads the style of the code. Each check was proven on the untouched project (must fail), on at least one wrong solution (must fail)
-and on two different right solutions (must pass): `python3 verify.py exam`. A run that ends by its time limit (15 minutes) or its cost limit ($3) is not finished. Runs stopped by a usage limit or a server fault are not results and are done again.
+and on two different right solutions (must pass): `python3 verify.py exam`. A run that ends by its time limit (15 minutes) or its cost limit ($3) is not finished. A run killed by its time limit sends no bill, so its cost is counted from its log (marked `cost_from_log`; on the 8 runs of round C this count was 1% to 9% above the real bill). Runs stopped by a usage limit or a server fault are not results and are done again.
 
 **Test quality.** The tests a run wrote are put on our reference solution, then each of 35 small bugs goes in, one at a time (`quality.py`). A bug is caught when a test that passed now fails. The tests that come with each task catch none of the 35. Two runs per task: 70 per side.
 

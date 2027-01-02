@@ -17,7 +17,8 @@ def saving(a, b, key="cost", n=20000, seed=1):
             x += sum(r[key] for r in rnd.choices(a[t], k=len(a[t]))) / len(a[t]); y += sum(r[key] for r in rnd.choices(b[t], k=len(b[t]))) / len(b[t])
         out.append(1 - x / y)
     out.sort(); return 1 - tot(a) / tot(b), out[int(n * .025)], out[int(n * .975)]
-pct = lambda s: f"{s[0]*100:.1f}% cheaper ({s[1]*100:.1f}% to {s[2]*100:.1f}%)"
+word = lambda x: f"{abs(x)*100:.1f}% {'cheaper' if x >= 0 else 'dearer'}"
+pct = lambda s: f"{word(s[0])} (range: {word(s[1])} to {word(s[2])})"
 def table(rows, qual):
     g = group(rows); q = group(qual); tasks = sorted({r["task"] for r in rows}); arms = [a for a in ("plain", "lean", "thrifty", "rivals", "thrifty2") if a in g] + [a for a in g if a not in ("plain", "lean", "thrifty", "rivals", "thrifty2")]
     print("| Side | Finished | Cost | Input new | Cache written | Cache read | Output | Time per run | Steps | Bugs caught | Test lines |\n|---|---|---|---|---|---|---|---|---|---|---|")

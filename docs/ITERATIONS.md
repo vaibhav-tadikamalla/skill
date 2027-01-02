@@ -33,3 +33,32 @@ lean-output starts with a search. code-map may have shown the code already, and 
 | plan-check + four lean-output lines + memory sentence | 9/12 | $0.0082 |
 
 **Dropped: the lean-output lines on Haiku.** More text did not help the small model.
+
+## C. Better tests (Sonnet, two tasks in marshmallow, 8 runs)
+One line added to lean-output: "When you add tests, give every rule in the request its own assert, with its edge case."
+
+| Side | Finished | Cost | Planted bugs caught |
+|---|---|---|---|
+| lean-output as it is | 4/4 | $0.584 | 22/26 |
+| with the line | 4/4 | $0.641 | **26/26** |
+
+**Dropped, by the rule set before.** It works: every bug was caught. But it costs 9.8% more, and the limit was 3%. If you want better tests, write this line in your own CLAUDE.md.
+
+## E. The memory sentence on Haiku (two small tasks with a rule in the request, 12 runs)
+
+| Side | Finished | Cost | Saved the rule |
+|---|---|---|---|
+| without the sentence | 6/6 | $0.039 | 1/6 |
+| **with it** | 6/6 | $0.044 | **6/6** |
+
+**Kept.** Saving takes about two more steps, which is 14% more on jobs this small (a tenth of a cent per run).
+
+## G. Five ideas from the most expensive runs, one tried (Sonnet, 4 runs)
+The list is in `eval/DEV.md`. Tried: "Think in a few short notes ... Do not write code or compare wordings while thinking." It aims at thinking, half of all output.
+
+| Side | Finished | Cost |
+|---|---|---|
+| same text without the line (rows of A and C) | 4/4 | $0.756 |
+| with the line | 4/4 | $0.776 |
+
+**Dropped.** No saving.

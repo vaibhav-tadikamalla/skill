@@ -55,7 +55,8 @@ def one(job):
         for c in rundir.glob("cfg/projects/*/memory/**/*.md"): (log / f"{tag}.memory").open("a").write(c.read_text())
         reply = str(results[-1].get("result", "")); ok, why = (False, "timeout") if late else m.check(app, reply)
         u = lambda k: sum((r.get("usage") or {}).get(k) or 0 for r in results)
-        return dict(round=a.round, task=task.stem, arm=name, rep=rep, model=a.model, ok=ok, why="" if ok else why.strip()[-300:], cost=max(r.get("total_cost_usd") or 0 for r in results), turns=sum(r.get("num_turns") or 0 for r in results),
+        billed = max(r.get("total_cost_usd") or 0 for r in results); guess = {} if billed else {"cost_from_log": True}
+        return guess | dict(round=a.round, task=task.stem, arm=name, rep=rep, model=a.model, ok=ok, why="" if ok else why.strip()[-300:], cost=billed or round(seen_cost(text, a.model), 5), turns=sum(r.get("num_turns") or 0 for r in results),
                     inp=u("input_tokens"), cache_write=u("cache_creation_input_tokens"), cache_read=u("cache_read_input_tokens"), out=u("output_tokens"), secs=secs, api_secs=round(sum(r.get("duration_ms") or 0 for r in results) / 1000, 1), reply=len(reply), used=None if not mark else any(d.get("subtype") == "hook_response" and d.get("output") for d in map(parse, text.splitlines())))
     except Exception as e: return dict(stopped=f"{tag}: runner fault {e!r}"[:400], hard=True)
     finally: shutil.rmtree(rundir, ignore_errors=True)
@@ -63,6 +64,16 @@ def one(job):
 def parse(l):
     try: return json.loads(l)
     except ValueError: return {}
+
+PRICE = {"sonnet": (2, 4, .2, 10), "haiku": (.1, .2, .01, .5)}  # dollars per million: new, written to cache, read from cache, output
+def seen_cost(text, model):
+    """A run killed by its time limit sends no bill. This counts its steps from the log, so it is never recorded as free. Output is short in the log, so text length / 4 is used when larger."""
+    steps = {}
+    for d in map(parse, text.splitlines()):
+        m = d.get("message") or {}
+        if d.get("type") == "assistant" and m.get("usage"): s = steps.setdefault(m["id"], [m["usage"], 0]); s[1] += len(json.dumps(m.get("content")))
+    p = next(v for k, v in PRICE.items() if k in model); g = lambda u, k: u.get(k) or 0
+    return sum(g(u, "input_tokens") * p[0] + g(u, "cache_creation_input_tokens") * p[1] + g(u, "cache_read_input_tokens") * p[2] + max(g(u, "output_tokens"), n / 4) * p[3] for u, n in steps.values()) / 1e6
 
 def main():
     p = argparse.ArgumentParser(); p.add_argument("--round", required=True); p.add_argument("--set", default="dev"); p.add_argument("--arms", required=True); p.add_argument("--reps", type=int, default=2); p.add_argument("--model", default="sonnet")
