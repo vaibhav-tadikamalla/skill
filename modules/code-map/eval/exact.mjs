@@ -14,7 +14,7 @@ for (const n of names) {
   const text = execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', cli, 'ask', `change \`${n}\``], { cwd: dir, encoding: 'utf8' })
   let file
   for (const row of text.split('\n')) {
-    file = / at (\S+?):\d+(-\d+)?(:|$)/.exec(row)?.[1] ?? /^ {4}(\S+\.\w+)$/.exec(row)?.[1] ?? file
+    file = / at (\S+?):\d+(-\d+)?(:|$)/.exec(row)?.[1] ?? /^ {4}(\S+\.\w+)(?:: \d.*)?$/.exec(row)?.[1] ?? file
     const m = /^(\d+)\t(.*)$/s.exec(row)
     if (!m) continue
     lines++
