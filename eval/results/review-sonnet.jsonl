@@ -1,0 +1,7 @@
+{"task": "h1_doc_rules", "model": "sonnet", "tag": "sonnet", "cost": 0.034152, "inp": 5529, "out": 1204, "secs": 7.98}
+{"task": "h2_far_callers", "model": "sonnet", "tag": "sonnet", "cost": 0.054650000000000004, "inp": 11036, "out": 1051, "secs": 8.34}
+{"task": "h3_same_hole", "model": "sonnet", "tag": "sonnet", "cost": 0.047708, "inp": 9508, "out": 968, "secs": 7.5}
+{"task": "h7_error_rules", "model": "sonnet", "tag": "sonnet", "cost": 0.058044, "inp": 12272, "out": 896, "secs": 6.925}
+{"task": "h6_many_files", "model": "sonnet", "tag": "sonnet", "cost": 0.049142, "inp": 9814, "out": 989, "secs": 7.491}
+{"task": "h5_vague_help", "model": "sonnet", "tag": "sonnet", "cost": 0.053938, "inp": 8383, "out": 2041, "secs": 14.776}
+{"task": "h8_wrong_language", "model": "sonnet", "tag": "sonnet", "cost": 0.037408, "inp": 5413, "out": 1576, "secs": 10.96}

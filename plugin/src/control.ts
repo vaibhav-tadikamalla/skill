@@ -2,13 +2,14 @@
 import { active, config, lastEvents, PARTS, save, saved, wipe, type Config, type Part, type Profile } from './config.ts'
 
 const NAMES: Record<Part, string> = {
+  cheap: 'cheap   Haiku does the work, Sonnet checks it; risky work stays with your model (standard profile only)',
   lean: 'lean    short rules that make work cheaper (standard profile only)',
   plan: 'plan    plan and check before "done" (small profile only)',
   map: 'map     shows Claude the code you ask about (git projects with 400+ source files)',
   memory: 'memory  one sentence: save your corrections and rules',
 }
-const NEVER: Record<Profile, Part> = { standard: 'plan', small: 'lean' }
-const HELP = 'Use: status | auto | standard | small | on [part] | off [part] | undo. Parts: lean, plan, map, memory.'
+const NEVER: Record<Profile, Part[]> = { standard: ['plan'], small: ['lean', 'cheap'] }
+const HELP = 'Use: status | auto | standard | small | on [part] | off [part] | undo. Parts: cheap, lean, plan, map, memory.'
 const NEXT = 'It counts from your next chat (or after /clear).'
 
 function status(c: Config): string {
@@ -18,7 +19,7 @@ function status(c: Config): string {
   return [
     `thrifty is ${c.enabled ? 'ON' : 'OFF'}. Profile: ${how}.${byEnv ? ' (A THRIFTY... environment variable changes your saved choice.)' : ''}`,
     'Parts (first column: standard profile, second: small profile):',
-    ...PARTS.map(p => `  ${(['standard', 'small'] as Profile[]).map(f => NEVER[f] === p ? ' - ' : active(c, f, p) ? 'on ' : 'off').join(' ')} ${NAMES[p]}`),
+    ...PARTS.map(p => `  ${(['standard', 'small'] as Profile[]).map(f => NEVER[f].includes(p) ? ' - ' : active(c, f, p) ? 'on ' : 'off').join(' ')} ${NAMES[p]}`),
     'What ran last (kept only on this computer; times in UTC):', ...(events.length ? events : ['  nothing yet']), HELP,
   ].join('\n')
 }

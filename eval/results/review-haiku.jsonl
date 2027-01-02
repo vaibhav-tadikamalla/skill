@@ -1,0 +1,7 @@
+{"task": "h2_far_callers", "model": "haiku", "tag": "haiku", "cost": 0.0029002000000000003, "inp": 11057, "out": 1378, "secs": 6.642}
+{"task": "h3_same_hole", "model": "haiku", "tag": "haiku", "cost": 0.0029391, "inp": 9529, "out": 2067, "secs": 9.492}
+{"task": "h1_doc_rules", "model": "haiku", "tag": "haiku", "cost": 0.0025873, "inp": 5550, "out": 2955, "secs": 12.946}
+{"task": "h7_error_rules", "model": "haiku", "tag": "haiku", "cost": 0.0032004000000000004, "inp": 12293, "out": 1484, "secs": 6.501}
+{"task": "h5_vague_help", "model": "haiku", "tag": "haiku", "cost": 0.0031755999999999998, "inp": 8404, "out": 2990, "secs": 13.047}
+{"task": "h6_many_files", "model": "haiku", "tag": "haiku", "cost": 0.0039973000000000005, "inp": 9835, "out": 4061, "secs": 17.435}
+{"task": "h8_wrong_language", "model": "haiku", "tag": "haiku", "cost": 0.0038471, "inp": 5434, "out": 5521, "secs": 24.351}
