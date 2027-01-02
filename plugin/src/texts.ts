@@ -48,7 +48,7 @@ export function brief(webcheckPath: string, web: boolean, guides: string[] = [])
 
 /** The rules for a request: plan-check when the cheap model works, lean-output when the user's own model does. */
 export const rulesFor = (cheap: boolean, c: Config, cwd: string): string =>
-  cheap ? brief(new URL('dist/webcheck.js', ROOT).pathname, hasPages(cwd), docs(cwd)) : active(c, 'standard', 'lean') ? file('lean.md') : ''
+  cheap ? `${brief(new URL('dist/webcheck.js', ROOT).pathname, hasPages(cwd), docs(cwd))}\n${file('quick.md')}` : active(c, 'standard', 'lean') ? file('lean.md') : ''
 export const reviewRules = () => file('review.md')
 
 /** False when the user switched Claude Code's own memory off: then the memory sentence would ask for something impossible. */

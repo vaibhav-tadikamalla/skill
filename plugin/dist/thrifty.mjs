@@ -5224,7 +5224,8 @@ function brief(webcheckPath, web, guides = []) {
     ...!web ? [] : [`- Web page: node "${webcheckPath}" <file.html | localhost URL> lists its faults. Add --run '<script>' to test behaviour in it, instead of setting up a browser yourself.`]
   ].join("\n");
 }
-var rulesFor = (cheap, c, cwd) => cheap ? brief(new URL("dist/webcheck.js", ROOT).pathname, hasPages(cwd), docs(cwd)) : active(c, "standard", "lean") ? file2("lean.md") : "";
+var rulesFor = (cheap, c, cwd) => cheap ? `${brief(new URL("dist/webcheck.js", ROOT).pathname, hasPages(cwd), docs(cwd))}
+${file2("quick.md")}` : active(c, "standard", "lean") ? file2("lean.md") : "";
 var reviewRules = () => file2("review.md");
 function memoryOn(cwd) {
   const env = process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY;

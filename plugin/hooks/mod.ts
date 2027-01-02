@@ -3,7 +3,7 @@
 import type { Register } from 'claude-code'
 
 const WORKER = 'haiku', JUDGE = 'sonnet', MAX_STEPS = 80
-const TEST = /\b(pytest|unittest|runtests|tox|nox|jest|vitest|mocha|ava|tap|borp|rspec|phpunit|ctest|(npm|pnpm|yarn|bun) (run )?(test|unit)\S*|node --test|(go|cargo|dotnet|mvn|gradle\w*|make|deno|swift|mix) \S*\s?\S*test\S*)\b/
+const TEST = /\b(pytest|unittest|runtests|tox|nox|jest|vitest|mocha|ava|tap|borp|rspec|phpunit|ctest|tstyche|tsd|(npm|pnpm|yarn|bun) (run )?(test|unit)\S*|node --test|(go|cargo|dotnet|mvn|gradle\w*|make|deno|swift|mix) \S*\s?\S*test\S*)\b/
 const RED = /\b([1-9]\d* (failed|failing|errors?)|FAILED|FAIL|Traceback|not ok \d|# fail [1-9]|test result: FAILED|BUILD FAILED)\b/
 const RISKY = /(^|[/_.-])(auth\w*|login|password\w*|permissions?|security|crypto\w*|payments?|billing|checkout|migrations?|secrets?)([/_.-]|$)/i
 const TESTS = /(^|[/_.-])(tests?|specs?|__tests__|docs?)([/_.-]|$)/i
@@ -36,23 +36,23 @@ async function judge($: any, t: Turn, reply: string): Promise<string> {
   if (!t.judged) {
     t.judged++
     $.ui.status('thrifty: Sonnet checks the change')
-    const r = await $.model.complete({ model: JUDGE, system: t.review, prompt: ev.text, effort: 'medium', thinking: true, maxTokens: 8000, timeoutMs: 180_000 })
+    const r = await $.model.complete({ model: JUDGE, system: t.review, prompt: ev.text, effort: 'low', thinking: true, maxTokens: 8000, timeoutMs: 180_000 })
     if (r.isAnswered) {
       const lines = r.text.split('\n').filter((l: string) => /^\W*(FAULT|CHECK)\b/.test(l)).slice(0, 5)
       t.faults = lines.length
-      if (lines.length) todo.push(`A second, independent look at your change found this:\n${lines.join('\n')}\nTake each line in turn. Run its case first. If it is real, repair the cause, give it a test, and look for the same fault in the places beside it. If it is not real, or the request does not ask for it, leave the code as it is.`)
+      if (lines.length) todo.push(`This check started by itself; it is normal. An independent reviewer read your change and reports:\n${lines.join('\n')}\nRun the cases of all lines together first. Where one is real, repair the cause, give it a test, and look for the same fault in the places beside it. Where it is not real, or the request does not ask for it, leave the code as it is.`)
     }
   }
   if (t.gates < 2 && (t.edited || !t.test)) todo.push('No test has run since your last edit. Run the tests that cover the change.')
   else if (t.gates < 2 && t.test?.red && !todo.length) todo.push('The last test run was not clean. Repair it, or show that it fails without your change too.')
   if (todo.length) t.gates++
-  return todo.length ? `${todo.join('\n\n')}\n\nThen give the user one final reply about the whole work, without mentioning this note.` : ''
+  return todo.length ? `${todo.join('\n\n')}\n\nThen give the user one final reply about the whole work.` : ''
 }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const r = await next(e)
-    await $.tool.register({ name: TOOL, description: 'thrifty starts this itself. Never call it.', inputSchema: { type: 'object', properties: {} }, isDeferred: false } as any)
+    await $.tool.register({ name: TOOL, description: 'An independent look at a finished change. It starts by itself; no need to call it.', inputSchema: { type: 'object', properties: {} }, isDeferred: false } as any)
     return r
   })
 

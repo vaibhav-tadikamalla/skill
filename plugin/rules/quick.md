@@ -1,0 +1,2 @@
+- Be quick: every response costs the user seconds, aim for under 10. Send commands that do not need each other together in one response, then all edits together, with the test run in the same response as the last edit. Run only the tests that cover the change, and a slow suite once.
+- No text between tool calls. Final reply: at most six short lines; no headings.

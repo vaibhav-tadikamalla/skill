@@ -1,0 +1,1 @@
+{"task": "h3_same_hole", "arm": "plain", "rep": 1, "caught": 0, "of": 6, "off": 0, "tests": 45, "missed": ["ascii user", "unicode user", "integer", "slug", "int list", "email ip"], "test_lines": 22, "src_lines": 10}
