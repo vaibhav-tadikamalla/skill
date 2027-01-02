@@ -63,7 +63,7 @@ export function lastEvents(n: number): any[] {
 
 /** Deletes only files this plugin makes. */
 export function wipe(keep: RegExp = /$^/) {
-  const ours = /^(config\.json|model-\d+\.json|log(\.old)?\.jsonl|chats|[0-9a-f]{16}\.db(-wal|-shm|-journal)?|.*\.\d+\.tmp)$/
+  const ours = /^(config\.json|model-\d+\.json|log(\.old)?\.jsonl|[0-9a-f]{16}\.(lock|db(-wal|-shm|-journal)?)|.*\.\d+\.tmp)$/
   let names: string[] = []
   try { names = readdirSync(dataDir()) } catch { return 0 }
   const mine = names.filter(f => ours.test(f) && !keep.test(f))

@@ -80,7 +80,7 @@ function lastEvents(n) {
   }
 }
 function wipe(keep = /$^/) {
-  const ours = /^(config\.json|model-\d+\.json|log(\.old)?\.jsonl|chats|[0-9a-f]{16}\.db(-wal|-shm|-journal)?|.*\.\d+\.tmp)$/;
+  const ours = /^(config\.json|model-\d+\.json|log(\.old)?\.jsonl|[0-9a-f]{16}\.(lock|db(-wal|-shm|-journal)?)|.*\.\d+\.tmp)$/;
   let names = [];
   try {
     names = readdirSync(dataDir());
@@ -147,7 +147,7 @@ import { join as join4, posix, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync as mkdirSync2, readFileSync as readFileSync2, realpathSync, rmSync as rmSync2 } from "node:fs";
+import { lstatSync, mkdirSync as mkdirSync2, readFileSync as readFileSync2, realpathSync, rmSync as rmSync2, statSync as statSync2, writeFileSync as writeFileSync2 } from "node:fs";
 import { join as join3 } from "node:path";
 
 // node_modules/web-tree-sitter/tree-sitter.js
@@ -4404,6 +4404,31 @@ var SCHEMA = 1;
 var MAX_BYTES = 512 * 1024;
 var RACY_MS = 2e3;
 var indexFile = (root) => join3(dataDir(), createHash("sha256").update(root).digest("hex").slice(0, 16) + ".db");
+var lockFile = (root) => indexFile(root).replace(/db$/, "lock");
+function building(root) {
+  try {
+    const f = lockFile(root);
+    if (Date.now() - statSync2(f).mtimeMs > 6e5) return false;
+    const pid = Number(readFileSync2(f, "utf8"));
+    if (!pid) return true;
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
+function claim(root) {
+  mkdirSync2(dataDir(), { recursive: true, mode: 448 });
+  if (building(root)) return false;
+  rmSync2(lockFile(root), { force: true });
+  try {
+    writeFileSync2(lockFile(root), String(process.pid), { flag: "wx", mode: 384 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+var release = (root) => rmSync2(lockFile(root), { force: true });
 var discard = (root) => {
   for (const end of ["", "-wal", "-shm"]) rmSync2(indexFile(root) + end, { force: true });
 };
@@ -5073,7 +5098,9 @@ function startText(profile, c, cwd) {
 // src/main.ts
 var minFiles = () => Number(process.env.THRIFTY_MIN_FILES || 400);
 var INLINE_FILES = 300;
-var background = (root) => spawn(process.execPath, ["--disable-warning=ExperimentalWarning", fileURLToPath2(import.meta.url), "index", root], { detached: true, stdio: "ignore" }).unref();
+var background = (root) => {
+  if (!building(root)) spawn(process.execPath, ["--disable-warning=ExperimentalWarning", fileURLToPath2(import.meta.url), "build", root], { detached: true, stdio: "ignore" }).unref();
+};
 var largeRoot = (cwd) => {
   try {
     const root = projectRoot(cwd);
@@ -5155,6 +5182,18 @@ async function main() {
     await store.refresh();
     console.log(cmd === "ask" ? answer(store, args2.join(" ")) || "nothing found" : `indexed ${store.files.length} files, ${store.size()} definitions, ${Date.now() - t} ms`);
     return store.close();
+  }
+  if (cmd === "build") {
+    const root = args2[0];
+    if (!claim(root)) return;
+    try {
+      const store = new Store(root);
+      await store.refresh();
+      store.close();
+    } finally {
+      release(root);
+    }
+    return;
   }
   const c = config();
   if (!c.enabled) return;

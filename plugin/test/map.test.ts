@@ -1,12 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { extract } from '../src/map/extract.ts'
 import { answer, BUDGET_CHARS, codeNames } from '../src/map/lookup.ts'
-import { projectRoot, Store } from '../src/map/store.ts'
+import { building, claim, projectRoot, release, Store } from '../src/map/store.ts'
 import { Linker, mention } from '../src/map/uses.ts'
 import { searchWords, words } from '../src/map/words.ts'
 
@@ -214,4 +215,23 @@ test('says nothing for prompts that are not about code', async () => {
     await p.store.refresh()
     for (const q of ['commit and push', 'yes please', 'thanks, looks good']) assert.equal(answer(p.store, q), '')
   } finally { p.done() }
+})
+
+test('one builder at a time; a dead or old lock does not block', () => {
+  const data = mkdtempSync(join(tmpdir(), 'thrifty-lock-')), before = process.env.THRIFTY_DATA
+  process.env.THRIFTY_DATA = data
+  try {
+    assert.equal(building('/p'), false)
+    assert.equal(claim('/p'), true)
+    assert.equal(claim('/p'), false)
+    assert.equal(claim('/other'), true)
+    const lock = (root: string) => join(data, createHash('sha256').update(root).digest('hex').slice(0, 16) + '.lock')
+    const long = new Date(Date.now() - 20 * 60_000)
+    utimesSync(lock('/p'), long, long)
+    assert.equal(claim('/p'), true)
+    writeFileSync(lock('/p'), '99999999') // no such process
+    assert.equal(claim('/p'), true)
+    release('/p')
+    assert.equal(building('/p'), false)
+  } finally { if (before === undefined) delete process.env.THRIFTY_DATA; else process.env.THRIFTY_DATA = before; rmSync(data, { recursive: true }) }
 })

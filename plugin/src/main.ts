@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { config, forgetModel, log, rememberedModel, rememberModel, type Config, type Profile } from './config.ts'
 import { control } from './control.ts'
 import { answer } from './map/lookup.ts'
-import { discard, projectRoot, sourceFiles, Store } from './map/store.ts'
+import { building, claim, discard, projectRoot, release, sourceFiles, Store } from './map/store.ts'
 import { profileFor, startText } from './texts.ts'
 
 // Below this many source files plain search is cheaper.
@@ -13,8 +13,10 @@ const minFiles = () => Number(process.env.THRIFTY_MIN_FILES || 400)
 // More changed files than this are indexed in the background instead of making the user wait.
 const INLINE_FILES = 300
 
-const background = (root: string) =>
-  spawn(process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(import.meta.url), 'index', root], { detached: true, stdio: 'ignore' }).unref()
+/** Starts the builder, unless one is already at work on this project. */
+const background = (root: string) => {
+  if (!building(root)) spawn(process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(import.meta.url), 'build', root], { detached: true, stdio: 'ignore' }).unref()
+}
 
 const largeRoot = (cwd: string) => { try { const root = projectRoot(cwd); return root && sourceFiles(root).length >= minFiles() ? root : undefined } catch { return undefined } }
 
@@ -92,6 +94,12 @@ async function main() {
     await store.refresh()
     console.log(cmd === 'ask' ? answer(store, args.join(' ')) || 'nothing found' : `indexed ${store.files.length} files, ${store.size()} definitions, ${Date.now() - t} ms`)
     return store.close()
+  }
+  if (cmd === 'build') {
+    const root = args[0]!
+    if (!claim(root)) return
+    try { const store = new Store(root); await store.refresh(); store.close() } finally { release(root) }
+    return
   }
   const c = config()
   if (!c.enabled) return

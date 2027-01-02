@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { dataDir } from '../config.ts'
 import { extract, langOf, type Import } from './extract.ts'
@@ -19,6 +19,27 @@ export interface DefRow {
 }
 
 const indexFile = (root: string) => join(dataDir(), createHash('sha256').update(root).digest('hex').slice(0, 16) + '.db')
+
+const lockFile = (root: string) => indexFile(root).replace(/db$/, 'lock')
+/** True while another process builds this index. A lock whose owner is gone, or older than ten minutes, does not count. */
+export function building(root: string): boolean {
+  try {
+    const f = lockFile(root)
+    if (Date.now() - statSync(f).mtimeMs > 600_000) return false
+    const pid = Number(readFileSync(f, 'utf8'))
+    if (!pid) return true // made a moment ago, not written yet
+    process.kill(pid, 0)
+    return true
+  } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM' }
+}
+/** Takes the right to build. Many windows may ask at once: one gets it. */
+export function claim(root: string): boolean {
+  mkdirSync(dataDir(), { recursive: true, mode: 0o700 })
+  if (building(root)) return false
+  rmSync(lockFile(root), { force: true })
+  try { writeFileSync(lockFile(root), String(process.pid), { flag: 'wx', mode: 0o600 }); return true } catch { return false }
+}
+export const release = (root: string) => rmSync(lockFile(root), { force: true })
 /** Throws a damaged index away. */
 export const discard = (root: string) => { for (const end of ['', '-wal', '-shm']) rmSync(indexFile(root) + end, { force: true }) }
 

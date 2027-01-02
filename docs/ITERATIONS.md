@@ -62,3 +62,23 @@ The list is in `eval/DEV.md`. Tried: "Think in a few short notes ... Do not writ
 | with the line | 4/4 | $0.776 |
 
 **Dropped.** No saving.
+
+## F. A failed edit that sends the whole script again (Haiku, standard profile, 12 chats)
+Line tried: "An edit script writes every edit that fits and prints the ones that do not. Then send only those again, never the whole script."
+
+| Side | Finished | Cost |
+|---|---|---|
+| as it is | 6/6 | $0.080 |
+| with the line | 6/6 | $0.074 |
+
+**Dropped, against the letter of my own keep rule.** The rule said: keep if the mean cost is lower, and it is 6.5% lower (range 7% dearer to 18% cheaper).
+But no edit script failed in any of the 12 chats, so the line had nothing to repair and the 6.5% cannot come from it. It would also change lean-output's rules, where every rewrite so far was worse, and it was tried only on Haiku, which does not use these rules in the product.
+
+## Two things to know
+- The details of F and G were written into `eval/DEV.md` before their runs, but committed after the runs had started. The keep rule itself was committed before all rounds.
+- Runs used: Sonnet 24 of 24, Haiku 60 of 60. On top came 4 tiny Haiku runs to test the runner and a few one-line calls to see what the hooks receive.
+
+## Found on the way: many builders at once
+When the index was not ready, every question started its own full index build. Twelve questions in the same second then gave "database is locked" and seven silent answers.
+Now one builder works at a time (a small lock file that does not count when its owner is gone). Fixed before the exam version was frozen.
+Still slow: twelve questions in the same second right after an edit took up to 8 s on 4 cores. Four at once stay under 5 s. After 10 s Claude Code goes on without the map.
