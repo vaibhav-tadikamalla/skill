@@ -55,7 +55,7 @@ def one(job):
         for c in rundir.glob("cfg/projects/*/memory/**/*.md"): (log / f"{tag}.memory").open("a").write(c.read_text())
         reply = str(results[-1].get("result", "")); ok, why = (False, "timeout") if late else m.check(app, reply)
         u = lambda k: sum((r.get("usage") or {}).get(k) or 0 for r in results)
-        return dict(round=a.round, task=task.stem, arm=name, rep=rep, model=a.model, ok=ok, why="" if ok else why.strip()[-300:], cost=round(sum(r.get("total_cost_usd") or 0 for r in results), 6), turns=sum(r.get("num_turns") or 0 for r in results),
+        return dict(round=a.round, task=task.stem, arm=name, rep=rep, model=a.model, ok=ok, why="" if ok else why.strip()[-300:], cost=max(r.get("total_cost_usd") or 0 for r in results), turns=sum(r.get("num_turns") or 0 for r in results),
                     inp=u("input_tokens"), cache_write=u("cache_creation_input_tokens"), cache_read=u("cache_read_input_tokens"), out=u("output_tokens"), secs=secs, api_secs=round(sum(r.get("duration_ms") or 0 for r in results) / 1000, 1), reply=len(reply), used=None if not mark else any(d.get("subtype") == "hook_response" and d.get("output") for d in map(parse, text.splitlines())))
     except Exception as e: return dict(stopped=f"{tag}: runner fault {e!r}"[:400], hard=True)
     finally: shutil.rmtree(rundir, ignore_errors=True)
