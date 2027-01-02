@@ -53,6 +53,7 @@ def one(job):
         secs = round(time.time() - t0, 1); (log / f"{tag}.jsonl").write_text(text)
         subprocess.run(["git", "add", "-A"], cwd=app, capture_output=True); (log / f"{tag}.patch").write_bytes(subprocess.run(["git", "diff", "--binary", "--cached", "HEAD"], cwd=app, capture_output=True).stdout)
         for c in rundir.glob("cfg/projects/*/memory/**/*.md"): (log / f"{tag}.memory").open("a").write(c.read_text())
+        shutil.rmtree(app / ".codegraph", ignore_errors=True)  # a socket in there breaks copies of the project
         reply = str(results[-1].get("result", "")); ok, why = (False, "timeout") if late else m.check(app, reply)
         u = lambda k: sum((r.get("usage") or {}).get(k) or 0 for r in results)
         billed = max(r.get("total_cost_usd") or 0 for r in results); guess = {} if billed else {"cost_from_log": True}
