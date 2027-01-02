@@ -46,3 +46,23 @@ The version is frozen at the commit that adds this text. Round 8 (plain 2, modul
 ## Finish gate, separate test (36 runs)
 
 No fake finishes in 24 tempting runs, so nothing to catch. It spoke on honest work in 3 of 6 runs. Deleted. Details: `eval/GATE-TEST.md`.
+
+## Final improvement round (2027-01-01 to 02)
+
+Plan, pass rule and exam design: `eval/ROUND10.md`. One run per task and version unless said otherwise.
+
+| Rounds | Question | Result | Decision |
+|---|---|---|---|
+| s0 | Where does plain Sonnet fail? (12 hard tasks) | 9/12. All 3 misses: found or named the rest, and stopped to ask | make "finish it" a rule |
+| h1, h1old | 0.1.0, short brief A, A with worked examples (B), Haiku | same 5 hard tasks: 2/5, 4/5, 4/5. All 10: A 8/10 at $0.0084, B 8/10 at $0.0112 | worked examples dropped |
+| p1, h2, h2old | C: guides before anything, clearer "ask first" line | Sonnet 5/5, Haiku 6/8 | keep |
+| ab1 | without the typo line (2 runs each) | 2/2 and 2/2, cost about 20% higher without | keep |
+| ab2 | without the guides line (3 runs) | 1/3, with it 2/2 | keep |
+| ab2 | without the guide names (3 runs) | 3/3 | names dropped |
+| ab3, ab5, h2 | without the same-fault line (2 tasks, 2 runs) | 0/4, with it 4/4 | keep |
+| ab4, ab6, h2, h2old | without the ask line (2 tasks, 2 runs) | 2/4, with it 3/4 | keep, unclear |
+| ab7 | without the check line (2 tasks) | 2/2 | dropped |
+| web | without the page check line (3 runs each) | 3/3 and 3/3 | dropped |
+| d1, d2 | D, the four lines left, Haiku, 13 tasks | 11/13, misses: discount-codes, coupons | freeze |
+| s1 | D on the 12 hard tasks, Sonnet | 11/12 against 9/12, cost +13%. Miss: unfair-list, which plain passed | freeze |
+| x1, x2 | **Exam**, Sonnet, 48 runs | plain 14/16, D 16/16, Superpowers 14/16. Cost of D +14% | **not passed**, 0.1.0 stays |

@@ -1,6 +1,8 @@
 {
   "name": "plan-check",
   "purpose": "Fits planning to task size and asks for proof before \"done\".",
+  "recommended_models": ["haiku"],
+  "models_note": "Haiku: 56% to 88% finished. Sonnet: no proven gain (docs/RESULT.md). Opus: not tested.",
   "use_when": ["changing code", "fixing a bug", "building a feature", "checking a local web page"],
   "do_not_use_when": ["questions with no code change", "writing text only"],
   "tools": [],

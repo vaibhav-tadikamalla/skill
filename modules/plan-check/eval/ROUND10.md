@@ -1,5 +1,7 @@
 # Final improvement round: plan and pass rule
 
+**Done. Not passed** (range includes zero, cost +14%). Results: `../docs/RESULT.md`.
+
 Written before the first run of this round. Shipped version until something beats it: tag `plan-check-v0.1.0`.
 
 **Question:** does plan-check also give better results on Sonnet?
