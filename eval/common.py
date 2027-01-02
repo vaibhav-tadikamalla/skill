@@ -69,3 +69,8 @@ def junit(root, cmd, env={}):
     return {f"{t.get('file', '')}{t.get('classname')}::{t.get('name')}": not (t.findall("failure") + t.findall("error")) for t in tree.iter("testcase")}
 def py_results(root, files, env=SRC_ENV): return junit(root, ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml=.j.xml", *files], env)
 def node_results(root, files): return junit(root, ["node", "--test", "--test-reporter=junit", "--test-reporter-destination=.j.xml", *files])
+def django_results(root, files):
+    """Results by test name for django's own runner."""
+    import re
+    _, out = sh(root, "python", "tests/runtests.py", "--parallel=1", "-v", "2", *sorted({re.sub(r"^tests/|\.py$", "", f).replace("/", ".") for f in files}), env={"PYTHONPATH": str(root)}, timeout=240)
+    return {m.group(1): m.group(2) == "ok" for m in re.finditer(r"^(\w+ \([\w.]+\)(?: \[.*?\])?)(?:\n[^\n]*?)?? \.\.\. (ok|FAIL|ERROR)", out, re.M)}

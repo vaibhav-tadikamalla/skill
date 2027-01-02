@@ -16,6 +16,7 @@ if __name__ == "__main__":
     for f in sorted((here / sys.argv[1]).glob("*.py")):
         if len(sys.argv) > 2 and not f.stem.startswith(sys.argv[2]): continue
         m = load(f); jobs += [(f, "untouched", None, False)] + [(f, n, n, True) for n in ("solve", "solve2") if hasattr(m, n)] + [(f, n, n, False) for n in dir(m) if n.startswith("wrong")]
-    with cf.ThreadPoolExecutor(4) as ex: res = list(ex.map(lambda j: trial(*j), jobs))
-    for r in res: print(r[1])
+    with cf.ThreadPoolExecutor(4) as ex: 
+        res = []
+        for f in cf.as_completed([ex.submit(trial, *j) for j in jobs]): res.append(f.result()); print(res[-1][1], flush=True)
     sys.exit(not all(r[0] for r in res))

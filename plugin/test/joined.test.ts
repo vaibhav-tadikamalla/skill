@@ -18,7 +18,7 @@ function room(files: Record<string, string> = {}, git = true) {
   mkdirSync(cwd)
   if (git) execFileSync('git', ['init', '-q'], { cwd })
   for (const [p, s] of Object.entries(files)) { mkdirSync(dirname(join(cwd, p)), { recursive: true }); writeFileSync(join(cwd, p), s) }
-  const base = { PATH: process.env.PATH!, HOME: dir, CLAUDE_PLUGIN_DATA: data }
+  const base = { PATH: process.env.PATH!, HOME: dir, CLAUDE_PLUGIN_DATA: data, THRIFTY_OFF: 'cheap' } // the cheap part has tests of its own
   const raw = (input: string, env = {}, args: string[] = []) => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', BIN, ...args], { cwd, input, encoding: 'utf8', timeout: 15000, env: { ...base, ...env } })
   const hook = (event: string, more: object = {}, env = {}) => {
     const r = raw(JSON.stringify({ hook_event_name: event, cwd, session_id: 's1', ...more }), env)
@@ -111,7 +111,7 @@ test('environment switches win over the saved choice', () => {
     assert.equal(existsSync(r.data), false, 'switched off leaves no file')
     assert.ok(r.hook('SessionStart', { source: 'startup' }, { THRIFTY_PROFILE: 'small' }).text.startsWith('plan-check:'))
     assert.equal(r.hook('SessionStart', SONNET, { THRIFTY_ON: 'memory,nonsense' }).text, `${lean}\n\n${MEMORY}`)
-    assert.equal(r.hook('SessionStart', SONNET, { THRIFTY_ON: 'memory', THRIFTY_OFF: 'memory' }).text, lean)
+    assert.equal(r.hook('SessionStart', SONNET, { THRIFTY_ON: 'memory', THRIFTY_OFF: 'memory,cheap' }).text, lean)
   } finally { r.done() }
 })
 

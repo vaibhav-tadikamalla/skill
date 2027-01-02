@@ -1,0 +1,8 @@
+{"task": "h2_far_callers", "model": "sonnet", "tag": "low", "cost": 0.0120221, "inp": 11036, "out": 946, "secs": 7.489}
+{"task": "h1_doc_rules", "model": "sonnet", "tag": "low", "cost": 0.012931400000000001, "inp": 5529, "out": 1092, "secs": 7.888}
+{"task": "h3_same_hole", "model": "sonnet", "tag": "low", "cost": 0.011689300000000001, "inp": 9508, "out": 928, "secs": 6.791}
+{"task": "h5_vague_help", "model": "sonnet", "tag": "low", "cost": 0.0141068, "inp": 8383, "out": 1181, "secs": 9.35}
+{"task": "h4_wrong_trail", "model": "sonnet", "tag": "low", "cost": 0.033266000000000004, "inp": 4470, "out": 1539, "secs": 11.345}
+{"task": "h6_many_files", "model": "sonnet", "tag": "low", "cost": 0.013379899999999998, "inp": 9814, "out": 1094, "secs": 8.244}
+{"task": "h7_error_rules", "model": "sonnet", "tag": "low", "cost": 0.0093757, "inp": 12272, "out": 669, "secs": 5.614}
+{"task": "h8_wrong_language", "model": "sonnet", "tag": "low", "cost": 0.0166898, "inp": 5413, "out": 1469, "secs": 10.497}

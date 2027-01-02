@@ -3,14 +3,14 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-export const PARTS = ['lean', 'plan', 'map', 'memory'] as const
+export const PARTS = ['cheap', 'lean', 'plan', 'map', 'memory'] as const
 export type Part = typeof PARTS[number]
 export type Profile = 'standard' | 'small'
 /** `on` and `off` hold only what the user switched; the rest follows DEFAULT. */
 export interface Config { enabled: boolean; profile: 'auto' | Profile; on: Part[]; off: Part[] }
 
 /** What runs without any choice. In the final exam the map and the memory sentence did not make lean-output cheaper, so they are a choice there. */
-export const DEFAULT: Record<Profile, Part[]> = { standard: ['lean'], small: ['plan', 'map', 'memory'] }
+export const DEFAULT: Record<Profile, Part[]> = { standard: ['cheap', 'lean'], small: ['plan', 'map', 'memory'] }
 export const active = (c: Config, profile: Profile, part: Part) => !c.off.includes(part) && (c.on.includes(part) || DEFAULT[profile].includes(part))
 
 export const dataDir = () => process.env.THRIFTY_DATA || process.env.CLAUDE_PLUGIN_DATA || join(homedir(), '.cache', 'thrifty')

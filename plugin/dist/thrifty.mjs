@@ -8,8 +8,8 @@ import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-var PARTS = ["lean", "plan", "map", "memory"];
-var DEFAULT = { standard: ["lean"], small: ["plan", "map", "memory"] };
+var PARTS = ["cheap", "lean", "plan", "map", "memory"];
+var DEFAULT = { standard: ["cheap", "lean"], small: ["plan", "map", "memory"] };
 var active = (c, profile, part) => !c.off.includes(part) && (c.on.includes(part) || DEFAULT[profile].includes(part));
 var dataDir = () => process.env.THRIFTY_DATA || process.env.CLAUDE_PLUGIN_DATA || join(homedir(), ".cache", "thrifty");
 var file = (name2) => join(dataDir(), name2);
@@ -85,26 +85,27 @@ function lastEvents(n) {
 }
 function wipe(keep = /$^/) {
   const ours = /^(config\.json|model-\d+\.json|log(\.old)?\.jsonl|[0-9a-f]{16}\.(lock|db(-wal|-shm|-journal)?)|.*\.\d+\.tmp)$/;
-  let names = [];
+  let names2 = [];
   try {
-    names = readdirSync(dataDir());
+    names2 = readdirSync(dataDir());
   } catch {
     return 0;
   }
-  const mine = names.filter((f) => ours.test(f) && !keep.test(f));
+  const mine = names2.filter((f) => ours.test(f) && !keep.test(f));
   for (const f of mine) rmSync(file(f), { recursive: true, force: true });
   return mine.length;
 }
 
 // src/control.ts
 var NAMES = {
+  cheap: "cheap   Haiku does the work, Sonnet checks it; risky work stays with your model (standard profile only)",
   lean: "lean    short rules that make work cheaper (standard profile only)",
   plan: 'plan    plan and check before "done" (small profile only)',
   map: "map     shows Claude the code you ask about (git projects with 400+ source files)",
   memory: "memory  one sentence: save your corrections and rules"
 };
-var NEVER = { standard: "plan", small: "lean" };
-var HELP = "Use: status | auto | standard | small | on [part] | off [part] | undo. Parts: lean, plan, map, memory.";
+var NEVER = { standard: ["plan"], small: ["lean", "cheap"] };
+var HELP = "Use: status | auto | standard | small | on [part] | off [part] | undo. Parts: cheap, lean, plan, map, memory.";
 var NEXT = "It counts from your next chat (or after /clear).";
 function status(c) {
   const how = c.profile === "auto" ? "auto: Haiku gets SMALL, every other model STANDARD" : `${c.profile.toUpperCase()}, chosen by you`;
@@ -113,7 +114,7 @@ function status(c) {
   return [
     `thrifty is ${c.enabled ? "ON" : "OFF"}. Profile: ${how}.${byEnv ? " (A THRIFTY... environment variable changes your saved choice.)" : ""}`,
     "Parts (first column: standard profile, second: small profile):",
-    ...PARTS.map((p) => `  ${["standard", "small"].map((f) => NEVER[f] === p ? " - " : active(c, f, p) ? "on " : "off").join(" ")} ${NAMES[p]}`),
+    ...PARTS.map((p) => `  ${["standard", "small"].map((f) => NEVER[f].includes(p) ? " - " : active(c, f, p) ? "on " : "off").join(" ")} ${NAMES[p]}`),
     "What ran last (kept only on this computer; times in UTC):",
     ...events.length ? events : ["  nothing yet"],
     HELP
@@ -248,13 +249,13 @@ var LookaheadIterator = class {
     };
   }
 };
-function getText(tree, startIndex, endIndex, startPosition) {
+function getText(tree2, startIndex, endIndex, startPosition) {
   const length = endIndex - startIndex;
-  let result = tree.textCallback(startIndex, startPosition);
+  let result = tree2.textCallback(startIndex, startPosition);
   if (result) {
     startIndex += result.length;
     while (startIndex < endIndex) {
-      const string = tree.textCallback(startIndex, startPosition);
+      const string = tree2.textCallback(startIndex, startPosition);
       if (string && string.length > 0) {
         startIndex += string.length;
         result += string;
@@ -397,9 +398,9 @@ var TreeCursor = class _TreeCursor {
   /** @internal */
   tree;
   /** @internal */
-  constructor(internal, tree) {
+  constructor(internal, tree2) {
     assertInternal(internal);
-    this.tree = tree;
+    this.tree = tree2;
     unmarshalTreeCursor(this);
   }
   /** Creates a deep copy of the tree cursor. This allocates new memory. */
@@ -674,7 +675,7 @@ var Node = class {
   /** @internal */
   constructor(internal, {
     id,
-    tree,
+    tree: tree2,
     startIndex,
     startPosition,
     other
@@ -682,7 +683,7 @@ var Node = class {
     assertInternal(internal);
     this[0] = other;
     this.id = id;
-    this.tree = tree;
+    this.tree = tree2;
     this.startIndex = startIndex;
     this.startPosition = startPosition;
   }
@@ -1214,11 +1215,11 @@ var Node = class {
     return result;
   }
 };
-function unmarshalCaptures(query, tree, address, patternIndex, result) {
+function unmarshalCaptures(query, tree2, address, patternIndex, result) {
   for (let i2 = 0, n = result.length; i2 < n; i2++) {
     const captureIndex = C.getValue(address, "i32");
     address += SIZE_OF_INT;
-    const node = unmarshalNode(tree, address);
+    const node = unmarshalNode(tree2, address);
     address += SIZE_OF_NODE;
     result[i2] = { patternIndex, name: query.captureNames[captureIndex], node };
   }
@@ -1238,7 +1239,7 @@ function marshalNode(node, index = 0) {
   C.setValue(address, node[0], "i32");
 }
 __name(marshalNode, "marshalNode");
-function unmarshalNode(tree, address = TRANSFER_BUFFER) {
+function unmarshalNode(tree2, address = TRANSFER_BUFFER) {
   const id = C.getValue(address, "i32");
   address += SIZE_OF_INT;
   if (id === 0) return null;
@@ -1251,7 +1252,7 @@ function unmarshalNode(tree, address = TRANSFER_BUFFER) {
   const other = C.getValue(address, "i32");
   const result = new Node(INTERNAL, {
     id,
-    tree,
+    tree: tree2,
     startIndex: index,
     startPosition: { row, column },
     other
@@ -2208,8 +2209,8 @@ var Module2 = (() => {
     var moduleRtn;
     var Module = moduleArg;
     var readyPromiseResolve, readyPromiseReject;
-    var readyPromise = new Promise((resolve2, reject) => {
-      readyPromiseResolve = resolve2;
+    var readyPromise = new Promise((resolve3, reject) => {
+      readyPromiseResolve = resolve3;
       readyPromiseReject = reject;
     });
     var ENVIRONMENT_IS_WEB = typeof window == "object";
@@ -2292,13 +2293,13 @@ var Module2 = (() => {
         }
         readAsync = /* @__PURE__ */ __name(async (url) => {
           if (isFileURI(url)) {
-            return new Promise((resolve2, reject) => {
+            return new Promise((resolve3, reject) => {
               var xhr = new XMLHttpRequest();
               xhr.open("GET", url, true);
               xhr.responseType = "arraybuffer";
               xhr.onload = () => {
                 if (xhr.status == 200 || xhr.status == 0 && xhr.response) {
-                  resolve2(xhr.response);
+                  resolve3(xhr.response);
                   return;
                 }
                 reject(xhr.status);
@@ -2522,10 +2523,10 @@ var Module2 = (() => {
       __name(receiveInstantiationResult, "receiveInstantiationResult");
       var info2 = getWasmImports();
       if (Module["instantiateWasm"]) {
-        return new Promise((resolve2, reject) => {
+        return new Promise((resolve3, reject) => {
           Module["instantiateWasm"](info2, (mod, inst) => {
             receiveInstance(mod, inst);
-            resolve2(mod.exports);
+            resolve3(mod.exports);
           });
         });
       }
@@ -4146,12 +4147,12 @@ var unquote = (s) => s.replace(/^['"`]|['"`]$/g, "");
 async function extract(path, text2) {
   const lang = langOf(path);
   if (!lang) return { defs: [], imports: [] };
-  const tree = (await parserFor(lang)).parse(text2);
-  if (!tree) return { defs: [], imports: [] };
+  const tree2 = (await parserFor(lang)).parse(text2);
+  if (!tree2) return { defs: [], imports: [] };
   try {
-    return lang === "python" ? python(tree.rootNode, text2) : script(tree.rootNode, text2);
+    return lang === "python" ? python(tree2.rootNode, text2) : script(tree2.rootNode, text2);
   } finally {
-    tree.delete();
+    tree2.delete();
   }
 }
 function python(root, text2) {
@@ -5036,20 +5037,166 @@ function likely(store, prompt2, linker, limit = 10) {
   return out2;
 }
 
+// src/evidence.ts
+import { execFileSync as execFileSync2 } from "node:child_process";
+import { copyFileSync, existsSync as existsSync3, mkdirSync as mkdirSync3, mkdtempSync, readdirSync as readdirSync2, readFileSync as readFileSync4, rmSync as rmSync3 } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as join5, resolve as resolve2 } from "node:path";
+var CODE = /\.(py|[cm]?[jt]sx?|vue|svelte|go|rs|java|kt|rb|php|cs|c|cc|cpp|h|hpp|swift|scala|sh|sql|ex|exs|lua|dart)$/i;
+var isTest = (f) => /(^|[/_.-])(tests?|specs?|__tests__)([/_.-]|$)/i.test(f) || /[a-z]Tests?\.\w+$/.test(f);
+var SAFE = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false", "-c", "diff.external=", "-c", "core.pager=cat"];
+function git2(root, args2, box) {
+  const env = { ...process.env, GIT_OPTIONAL_LOCKS: "0", ...box ? { GIT_INDEX_FILE: join5(box, "index"), GIT_OBJECT_DIRECTORY: join5(box, "objects"), GIT_ALTERNATE_OBJECT_DIRECTORIES: objects(root) } : {} };
+  try {
+    return execFileSync2("git", [...SAFE, ...args2], { cwd: root, encoding: "utf8", env, maxBuffer: 64 << 20, timeout: 2e4, stdio: ["ignore", "pipe", "ignore"] });
+  } catch (e) {
+    const x = e;
+    if (x.status === 1) return x.stdout ?? "";
+    throw e;
+  }
+}
+var objects = (root) => resolve2(root, execFileSync2("git", ["rev-parse", "--git-path", "objects"], { cwd: root, encoding: "utf8" }).trim());
+var tree = (root, box) => {
+  git2(root, ["add", "-A", "--", "."], box);
+  return git2(root, ["write-tree"], box).trim();
+};
+function snapshot(cwd) {
+  const root = execFileSync2("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\n$/, "");
+  const box = mkdtempSync(join5(tmpdir(), "thrifty-"));
+  mkdirSync3(join5(box, "objects"));
+  const index = resolve2(root, execFileSync2("git", ["rev-parse", "--git-path", "index"], { cwd: root, encoding: "utf8" }).trim());
+  if (existsSync3(index)) copyFileSync(index, join5(box, "index"));
+  const now = tree(root, box);
+  return { root, box, tree: now, hasTests: git2(root, ["ls-files", "-z"], box).split("\0").some((f) => CODE.test(f) && isTest(f)) };
+}
+var cut2 = (s, n, what = "cut here") => s.length <= n ? s : `${s.slice(0, n)}
+[${what}: ${s.length - n} more characters]`;
+var words2 = (s) => new Set(s.toLowerCase().match(/[a-z_]{5,}/g) ?? []);
+function rules(root, about, max = 9e3) {
+  const found = [];
+  for (const sub of ["", "docs/", "doc/", ".github/"]) {
+    let names2 = [];
+    try {
+      names2 = readdirSync2(join5(root, sub));
+    } catch {
+      continue;
+    }
+    for (const n of names2.sort()) if (/^(contributing|agents|claude|style|styleguide|conventions|guidelines|rules|hacking|development|coding)[\w.-]*\.(md|rst|txt|adoc)$/i.test(n)) found.push(sub + n);
+  }
+  const known = words2(about), out2 = [];
+  const share = Math.floor(max / Math.max(1, Math.min(found.length, 4)));
+  for (const f of found.slice(0, 4)) {
+    let s = "";
+    try {
+      s = readFileSync4(join5(root, f), "utf8");
+    } catch {
+      continue;
+    }
+    if (s.length > share) {
+      const parts2 = s.split(/\n\s*\n/).map((p, i2) => ({ p, i: i2, v: (/\b(must|never|always|should|do not|don't|required?|only)\b/i.test(p) ? 3 : 0) + [...words2(p)].filter((w) => known.has(w)).length - p.length / 800 }));
+      let room = share;
+      s = parts2.sort((a, b) => b.v - a.v).filter((x) => x.v > 0 && (room -= x.p.length + 2) > 0).sort((a, b) => a.i - b.i).map((x) => x.p).join("\n\n");
+    }
+    if (s.trim()) out2.push(`--- ${f}
+${s.trim()}`);
+  }
+  return out2.join("\n\n");
+}
+function names(diff) {
+  const out2 = /* @__PURE__ */ new Map();
+  const add = (n, v) => {
+    if (n && n.length > 3 && !/^(self|this|return|const|function|async|class|constructor|__init__|test\w*)$/i.test(n)) out2.set(n, (out2.get(n) ?? 0) + v);
+  };
+  for (const l of diff.split("\n")) {
+    const at = /^@@.*@@\s*(.*)$/.exec(l)?.[1], changed = /^[-+](?![-+])(.*)$/.exec(l)?.[1];
+    for (const [s, v] of [[at, 1], [changed, 3]]) if (s) {
+      add(/\b(?:def|class|function\*?|fn|func|interface|type|struct)\s+([A-Za-z_$][\w$]*)/.exec(s)?.[1], v);
+      add(/^\s*(?:export\s+)?(?:const|let|var|[A-Z_]{4,}\s*=)\s*([A-Za-z_$][\w$]*)/.exec(s)?.[1], v);
+      add(/^\s*(?:(?:public|private|static|async|get|set)\s+)*([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{/.exec(s)?.[1], v);
+    }
+  }
+  return [...out2].sort((a, b) => b[1] - a[1]).map((x) => x[0]).slice(0, 8);
+}
+function evidence(root, a) {
+  const now = tree(root, a.box), d = (...x) => git2(root, ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-M", ...x], a.box);
+  const files = d("--name-only", "-z", a.tree, now).split("\0").filter(Boolean);
+  if (!files.length) return { files, code: false, text: "" };
+  const source2 = files.filter((f) => CODE.test(f) && !isTest(f)), tests = files.filter((f) => isTest(f)), other = files.filter((f) => !source2.includes(f) && !tests.includes(f));
+  const show = (fs2, max) => {
+    if (!fs2.length) return "";
+    const whole = d("-W", a.tree, now, "--", ...fs2);
+    return whole.length <= max ? whole : cut2(d("-U8", a.tree, now, "--", ...fs2), max);
+  };
+  const bare = source2.length ? d("-U0", a.tree, now, "--", ...source2) : "";
+  const facts = [];
+  const oldTests = tests.length ? d("--numstat", "--diff-filter=M", a.tree, now, "--", ...tests).split("\n").filter((l) => Number(l.split("	")[1]) > 0).map((l) => l.split("	")[2]) : [];
+  if (oldTests.length) facts.push(`Lines of tests that existed before were changed or removed in: ${oldTests.join(", ")}`);
+  if (source2.length && !tests.length) facts.push("No test was added or changed.");
+  const added = bare.split("\n").filter((l) => /^\+(?!\+)/.test(l)).join("\n"), twins = [];
+  for (const l of new Set(bare.split("\n").filter((l2) => /^-(?!-)/.test(l2)).map((l2) => l2.slice(1).trim()))) {
+    if (l.length < 18 || !/[(=.]/.test(l) || added.includes(l) || twins.length > 9) continue;
+    const hits = git2(root, ["grep", "-nIF", "--untracked", "-e", l]).split("\n").filter((h) => h && CODE.test(h.split(":")[0]));
+    if (hits.length && hits.length < 6) twins.push(...hits.map((h) => cut2(h, 200)));
+  }
+  const uses = [];
+  for (const n of names(bare)) {
+    const hits = git2(root, ["grep", "-nIwF", "--untracked", "-e", n]).split("\n").filter((h) => {
+      const f = h.split(":")[0];
+      return h && CODE.test(f) && !isTest(f);
+    });
+    const far = hits.filter((h) => !source2.includes(h.split(":")[0])), pick = [...far, ...hits.filter((h) => !far.includes(h))];
+    if (pick.length) uses.push(`${n} (${hits.length} lines):`, ...pick.slice(0, 7).map((h) => "  " + cut2(h, 180)));
+  }
+  const asked = a.requests.slice(-6).map((r, i2, all) => `${i2 === all.length - 1 ? "THE REQUEST TO JUDGE" : "Earlier request"}:
+${cut2(r, 6e3)}`).join("\n\n");
+  const part = (title, s) => s.trim() ? `<${title}>
+${s.trim()}
+</${title}>
+
+` : "";
+  return {
+    files,
+    code: source2.length > 0,
+    text: part("requests", asked) + part("project_rules", rules(root, asked + added)) + part("change", show(source2, 26e3)) + part("tests_in_change", show(tests, 12e3)) + part("other_files_in_change", show(other, 5e3)) + part("same_line_still_elsewhere", twins.join("\n")) + part("where_changed_names_are_used", cut2(uses.join("\n"), 6e3)) + part("facts", facts.join("\n")) + part("last_test_run", cut2(a.test ?? "none seen", 1500)) + part("authors_reply", cut2(a.reply ?? "", 1500))
+  };
+}
+var forget = (box) => {
+  if (/thrifty-[\w]+$/.test(box)) rmSync3(box, { recursive: true, force: true });
+};
+
+// src/route.ts
+var RISK = [
+  [/\b(secur\w+|vulnerab\w+|exploit|xss|csrf|ssrf|injection|sanitiz\w+|auth(entication|ori[sz]ation|n|z)?|oauth\w*|log-?ins?|sign-?in|passwords?|passwd|credentials?|permissions?|privileges?|(access|api|auth|session|bearer|refresh|csrf|jwt) ?(tokens?|keys?)|jwt|secrets?|encrypt\w*|decrypt\w*|crypto\w*|certificates?|private key)\b/i, "security"],
+  [/\b(payments?|pay(ing)?|billing|invoices?|refunds?|checkout|stripe|paypal|credit cards?|payouts?|charg(e|ed|ing) (the |a |our )?(customers?|users?|cards?))\b/i, "payments"],
+  [/\b(delet\w*|remov\w*|drop\w*|purg\w*|wip(e|es|ing)|truncat\w*|eras\w*|overwrit\w*|clean ?up)\b[^.\n]{0,40}\b(data|databases?|tables?|records?|rows?|accounts?|backups?|buckets?|volumes?|customers?|(from )?production)\b/i, "deleting data"],
+  [/\b(migrat(e|es|ing|ions?)|production|deploy\w*|rm -rf|force[- ]push)\b/i, "work that is hard to undo"]
+];
+var DO = /\b(add|build|change|chang\w+|correct|create|extend|fix\w*|handle|implement|improve|include|let|make|move|refactor|remove|rename|repair|replace|rewrite|support|turn|update|write)\b/i;
+var ASK = /^\s*(what|why|how|where|when|which|who|explain|review|compare|describe|summari[sz]e|tell me|is|are|do|does|did|should|could you explain|can you explain|give me an? (overview|summary|opinion))\b/i;
+var NAMED = /\b(use|with|let|by|ask)\s+(claude\s+)?(opus|sonnet|fable)\b/i;
+function route(text2, last) {
+  const t = text2.slice(0, 2e4);
+  if (NAMED.test(t)) return { cheap: false, why: "you named a model" };
+  for (const [r, why] of RISK) if (r.test(t)) return { cheap: false, why };
+  if (last && t.trim().length < 60) return { cheap: last === "cheap", why: "goes on with the request before" };
+  if (ASK.test(t) && !DO.test(t)) return { cheap: false, why: "a question, nothing to check" };
+  return { cheap: true, why: "work that tests can check" };
+}
+
 // src/texts.ts
-import { readdirSync as readdirSync2, readFileSync as readFileSync4 } from "node:fs";
+import { readdirSync as readdirSync3, readFileSync as readFileSync5 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { join as join5 } from "node:path";
+import { join as join6 } from "node:path";
 var ROOT = new URL("..", import.meta.url);
-var file2 = (name2) => readFileSync4(new URL(`rules/${name2}`, ROOT), "utf8").trim();
+var file2 = (name2) => readFileSync5(new URL(`rules/${name2}`, ROOT), "utf8").trim();
 var MEMORY = "When the user corrects your work or mentions a rule, decision or fact about this project, save it to your memory before you finish, even if they do not ask you to remember it.";
 var profileFor = (model) => !model ? void 0 : /haiku/i.test(model) ? "small" : "standard";
 function hasPages(dir, depth = 2) {
   const subs = [];
   try {
-    for (const e of readdirSync2(dir, { withFileTypes: true }).slice(0, 300)) {
+    for (const e of readdirSync3(dir, { withFileTypes: true }).slice(0, 300)) {
       if (e.isFile() && /\.(html?|vue|svelte|jsx|tsx|astro)$/i.test(e.name)) return true;
-      if (e.isDirectory() && !e.name.startsWith(".") && !/^(node_modules|dist|build|vendor|target|venv)$/.test(e.name)) subs.push(join5(dir, e.name));
+      if (e.isDirectory() && !e.name.startsWith(".") && !/^(node_modules|dist|build|vendor|target|venv)$/.test(e.name)) subs.push(join6(dir, e.name));
     }
   } catch {
     return false;
@@ -5059,7 +5206,7 @@ function hasPages(dir, depth = 2) {
 function docs(dir) {
   const list = (sub) => {
     try {
-      return readdirSync2(join5(dir, sub), { withFileTypes: true }).filter((e) => e.isFile() && /^[\w.-]{1,40}\.(md|rst|adoc)$/i.test(e.name)).map((e) => sub + e.name).sort();
+      return readdirSync3(join6(dir, sub), { withFileTypes: true }).filter((e) => e.isFile() && /^[\w.-]{1,40}\.(md|rst|adoc)$/i.test(e.name)).map((e) => sub + e.name).sort();
     } catch {
       return [];
     }
@@ -5077,14 +5224,17 @@ function brief(webcheckPath, web, guides = []) {
     ...!web ? [] : [`- Web page: node "${webcheckPath}" <file.html | localhost URL> lists its faults. Add --run '<script>' to test behaviour in it, instead of setting up a browser yourself.`]
   ].join("\n");
 }
+var rulesFor = (cheap, c, cwd) => cheap ? `${brief(new URL("dist/webcheck.js", ROOT).pathname, hasPages(cwd), docs(cwd))}
+${file2("quick.md")}` : active(c, "standard", "lean") ? file2("lean.md") : "";
+var reviewRules = () => file2("review.md");
 function memoryOn(cwd) {
   const env = process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY;
   if (env && !/^(0|false)$/i.test(env)) return false;
-  const home = process.env.CLAUDE_CONFIG_DIR || join5(homedir2(), ".claude");
+  const home = process.env.CLAUDE_CONFIG_DIR || join6(homedir2(), ".claude");
   let on = true;
-  for (const f of [join5(home, "settings.json"), join5(cwd, ".claude/settings.json"), join5(cwd, ".claude/settings.local.json")])
+  for (const f of [join6(home, "settings.json"), join6(cwd, ".claude/settings.json"), join6(cwd, ".claude/settings.local.json")])
     try {
-      const v = JSON.parse(readFileSync4(f, "utf8")).autoMemoryEnabled;
+      const v = JSON.parse(readFileSync5(f, "utf8")).autoMemoryEnabled;
       if (typeof v === "boolean") on = v;
     } catch {
     }
@@ -5094,7 +5244,7 @@ function startText(profile, c, cwd) {
   const on = (p) => active(c, profile, p);
   const out2 = [];
   if (profile === "standard") {
-    if (on("lean")) out2.push(["lean", file2("lean.md")]);
+    if (on("lean") && !on("cheap")) out2.push(["lean", file2("lean.md")]);
   } else {
     if (on("plan")) out2.push(["plan", brief(new URL("dist/webcheck.js", ROOT).pathname, hasPages(cwd), docs(cwd))]);
   }
@@ -5140,7 +5290,7 @@ function modelSwitch(input, c, cwd) {
   if (model) rememberModel(model);
   const { profile, why } = choose(c, model);
   if (profile === before) return {};
-  const { text: context, parts: parts2 } = startText(profile, { ...c, off: [...c.off, "memory"] }, cwd);
+  const { text: context, parts: parts2 } = startText(profile, { ...c, off: [...c.off, "memory", "cheap"] }, cwd);
   log("switch", { profile, why, parts: parts2, chars: context.length });
   return context ? { context: `The model changed. These rules replace the working rules given at the start of the chat:
 
@@ -5173,6 +5323,23 @@ async function prompt(input, c, cwd) {
     throw e;
   }
 }
+function begin(input, c, cwd) {
+  const model = text(input.model);
+  if (!c.enabled || choose(c, model).profile !== "standard" || !active(c, "standard", "cheap")) return {};
+  const asked = String(input.prompt ?? "");
+  let r = route(asked, input.last), at = {};
+  if (r.cheap) try {
+    at = snapshot(cwd);
+    if (!at.hasTests) {
+      forget(at.box);
+      r = { cheap: false, why: "no tests here to check the work" };
+    }
+  } catch {
+    r = { cheap: false, why: "not a git project" };
+  }
+  log("route", { cheap: r.cheap, why: r.why });
+  return { on: true, ...r, ...at, rules: rulesFor(r.cheap, c, cwd), review: r.cheap ? reviewRules() : void 0 };
+}
 async function stdin() {
   let s = "";
   for await (const c of process.stdin) s += c;
@@ -5203,13 +5370,19 @@ async function main() {
     return;
   }
   const c = config();
+  if (cmd === "begin") return console.log(JSON.stringify(begin(await stdin(), c, process.cwd())));
+  if (cmd === "evidence") {
+    const a = await stdin();
+    return console.log(JSON.stringify(evidence(a.root, a)));
+  }
+  if (cmd === "forget") return forget(args2[0] ?? "");
   if (!c.enabled) return;
   const input = await stdin(), cwd = text(input.cwd) ?? process.cwd(), event = input.hook_event_name;
   let out2 = {};
   if (event === "SessionStart") out2 = start2(input, c, cwd);
   else if (event === "PostModelSwitch") out2 = modelSwitch(input, c, cwd);
   else if (event === "UserPromptSubmit") out2 = await prompt(input, c, cwd);
-  else if (event === "SubagentStart" && choose(c, rememberedModel()).profile === "standard") out2 = { context: startText("standard", { ...c, off: [...c.off, "memory"] }, cwd).text };
+  else if (event === "SubagentStart" && choose(c, rememberedModel()).profile === "standard") out2 = { context: startText("standard", { ...c, off: [...c.off, "memory", "cheap"] }, cwd).text };
   if (!out2.context && !out2.user) return;
   process.stdout.write(JSON.stringify({ ...out2.user ? { systemMessage: out2.user } : {}, ...out2.context ? { hookSpecificOutput: { hookEventName: event, additionalContext: out2.context } } : {} }));
 }

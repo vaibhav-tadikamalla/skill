@@ -6,7 +6,9 @@ import { active, config, forgetModel, log, rememberedModel, rememberModel, type 
 import { control } from './control.ts'
 import { answer } from './map/lookup.ts'
 import { building, claim, discard, projectRoot, release, sourceFiles, Store } from './map/store.ts'
-import { profileFor, startText } from './texts.ts'
+import { evidence, forget, snapshot } from './evidence.ts'
+import { route } from './route.ts'
+import { profileFor, reviewRules, rulesFor, startText } from './texts.ts'
 
 // Below this many source files plain search is cheaper.
 const minFiles = () => Number(process.env.THRIFTY_MIN_FILES || 400)
@@ -51,7 +53,7 @@ function modelSwitch(input: Input, c: Config, cwd: string): Output {
   if (model) rememberModel(model)
   const { profile, why } = choose(c, model)
   if (profile === before) return {}
-  const { text: context, parts } = startText(profile, { ...c, off: [...c.off, 'memory'] }, cwd)
+  const { text: context, parts } = startText(profile, { ...c, off: [...c.off, 'memory', 'cheap'] }, cwd)
   log('switch', { profile, why, parts, chars: context.length })
   return context ? { context: `The model changed. These rules replace the working rules given at the start of the chat:\n\n${context}`, user: `thrifty: now using the ${profile.toUpperCase()} profile (${why})` } : {}
 }
@@ -75,6 +77,17 @@ async function prompt(input: Input, c: Config, cwd: string): Promise<Output> {
     if (/malformed|not a database|corrupt/i.test(String((e as Error)?.message))) { discard(root); background(root) }
     throw e
   }
+}
+
+/** Before a request: who works, with which rules, and the state of the project to compare with later. */
+function begin(input: Input & { last?: 'cheap' | 'strong' }, c: Config, cwd: string) {
+  const model = text(input.model)
+  if (!c.enabled || choose(c, model).profile !== 'standard' || !active(c, 'standard', 'cheap')) return {}
+  const asked = String(input.prompt ?? '')
+  let r = route(asked, input.last), at: Partial<ReturnType<typeof snapshot>> = {}
+  if (r.cheap) try { at = snapshot(cwd); if (!at.hasTests) { forget(at.box!); r = { cheap: false, why: 'no tests here to check the work' } } } catch { r = { cheap: false, why: 'not a git project' } }
+  log('route', { cheap: r.cheap, why: r.why })
+  return { on: true, ...r, ...at, rules: rulesFor(r.cheap, c, cwd), review: r.cheap ? reviewRules() : undefined }
 }
 
 async function stdin(): Promise<Input> {
@@ -102,6 +115,9 @@ async function main() {
     return
   }
   const c = config()
+  if (cmd === 'begin') return console.log(JSON.stringify(begin(await stdin(), c, process.cwd())))
+  if (cmd === 'evidence') { const a = await stdin() as any; return console.log(JSON.stringify(evidence(a.root, a))) }
+  if (cmd === 'forget') return forget(args[0] ?? '')
   if (!c.enabled) return
   const input = await stdin(), cwd = text(input.cwd) ?? process.cwd(), event = input.hook_event_name
   let out: Output = {}
@@ -109,7 +125,7 @@ async function main() {
   else if (event === 'PostModelSwitch') out = modelSwitch(input, c, cwd)
   else if (event === 'UserPromptSubmit') out = await prompt(input, c, cwd)
   // Helpers get lean-output's rules, as its own version did. plan-check never spoke to them: a helper can not ask the user.
-  else if (event === 'SubagentStart' && choose(c, rememberedModel()).profile === 'standard') out = { context: startText('standard', { ...c, off: [...c.off, 'memory'] }, cwd).text }
+  else if (event === 'SubagentStart' && choose(c, rememberedModel()).profile === 'standard') out = { context: startText('standard', { ...c, off: [...c.off, 'memory', 'cheap'] }, cwd).text }
   if (!out.context && !out.user) return
   process.stdout.write(JSON.stringify({ ...(out.user ? { systemMessage: out.user } : {}), ...(out.context ? { hookSpecificOutput: { hookEventName: event, additionalContext: out.context } } : {}) }))
 }

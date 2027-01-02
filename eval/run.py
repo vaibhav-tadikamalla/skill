@@ -53,20 +53,28 @@ def one(job):
         secs = round(time.time() - t0, 1); (log / f"{tag}.jsonl").write_text(text)
         subprocess.run(["git", "add", "-A"], cwd=app, capture_output=True); (log / f"{tag}.patch").write_bytes(subprocess.run(["git", "diff", "--binary", "--cached", "HEAD"], cwd=app, capture_output=True).stdout)
         for c in rundir.glob("cfg/projects/*/memory/**/*.md"): (log / f"{tag}.memory").open("a").write(c.read_text())
+        (log / f"{tag}.full.jsonl").write_text("".join(c.read_text() for c in sorted(rundir.glob("cfg/projects/**/*.jsonl"), key=lambda c: c.stat().st_mtime)))  # exact tokens per step, thinking and helpers included
         shutil.rmtree(app / ".codegraph", ignore_errors=True)  # a socket in there breaks copies of the project
         reply = str(results[-1].get("result", "")); ok, why = (False, "timeout") if late else m.check(app, reply)
         u = lambda k: sum((r.get("usage") or {}).get(k) or 0 for r in results)
         billed = max(r.get("total_cost_usd") or 0 for r in results); guess = {} if billed else {"cost_from_log": True}
         return guess | dict(round=a.round, task=task.stem, arm=name, rep=rep, model=a.model, ok=ok, why="" if ok else why.strip()[-300:], cost=billed or round(seen_cost(text, a.model), 5), turns=sum(r.get("num_turns") or 0 for r in results),
-                    inp=u("input_tokens"), cache_write=u("cache_creation_input_tokens"), cache_read=u("cache_read_input_tokens"), out=u("output_tokens"), secs=secs, api_secs=round(sum(r.get("duration_ms") or 0 for r in results) / 1000, 1), reply=len(reply), used=None if not mark else any(d.get("subtype") == "hook_response" and d.get("output") for d in map(parse, text.splitlines())))
+                    inp=u("input_tokens"), cache_write=u("cache_creation_input_tokens"), cache_read=u("cache_read_input_tokens"), out=u("output_tokens"), models=by_model(results), secs=secs, api_secs=round(sum(r.get("duration_ms") or 0 for r in results) / 1000, 1), reply=len(reply), used=None if not mark else any(d.get("subtype") == "hook_response" and d.get("output") for d in map(parse, text.splitlines())) or len(by_model(results)) > 1, looks=text.count('__second_look","input"'))
     except Exception as e: return dict(stopped=f"{tag}: runner fault {e!r}"[:400], hard=True)
     finally: shutil.rmtree(rundir, ignore_errors=True)
+
+def by_model(results):
+    """Dollars per model. Each later request of a chat repeats the sum so far, so the largest value counts."""
+    o = {}
+    for r in results:
+        for k, v in (r.get("modelUsage") or {}).items(): k = next((f for f in ("haiku", "sonnet", "opus") if f in k), k); o[k] = round(max(o.get(k, 0), v.get("costUSD") or 0), 5)
+    return o
 
 def parse(l):
     try: return json.loads(l)
     except ValueError: return {}
 
-PRICE = {"sonnet": (2, 4, .2, 10), "haiku": (.1, .2, .01, .5)}  # dollars per million: new, written to cache, read from cache, output
+PRICE = {"sonnet": (2, 4, .1, 10), "haiku": (.1, .2, .01, .5)}  # dollars per million: new, written to cache, read from cache, output
 def seen_cost(text, model):
     """A run killed by its time limit sends no bill. This counts its steps from the log, so it is never recorded as free. Output is short in the log, so text length / 4 is used when larger."""
     steps = {}
