@@ -48,3 +48,7 @@ Hook retries: a second call for the same file or command after the hook acted.
 - The last runs of F1 only compare `old` and `quality`; `short` is already clearly out. F2 has three sides: batch, edit, think.
 - Pause test, first try: the second request failed (no tokens at all), so it is not a result. Resuming without a pause works. The test is repeated.
 - Runs are counted like this: task runs 1 each, the long chat 6, each request of the pause test 1. One-word requests that only count start-up tokens are not in the 80. To stay under 80, `think` gets 5 runs.
+- F1 (33 runs) and F2 (25 runs), Haiku: every version without the three firm steps makes about twice as many calls and costs more than today's version (quality +19%, batch +38%, edit +27%). "Edit, not scripts" brings no clear gain over batch: out. "Think briefly" is 22% cheaper than batch and passes 5 of 5: stays. The test line brings 227 added test lines against 155: stays.
+- Candidate `new` = the three steps in fewer words + think + test line + reply line + "if one edit fails, resend only that one" (the fix for the long chat). It is a bundle; no single change in it was compared on its own after this. Left of the 80: 3 task runs (r1, r3, r5) and the second long chat (6).
+- Conflicts with plan-check: step 1 says "relevant files", so reading docs first fits in it; "no more checks" means after the last edit passed, as in plan-check.
+- Hook: it never acted on Haiku, so nothing shows that it pays for itself. By the rule above it is deleted before the exam.
