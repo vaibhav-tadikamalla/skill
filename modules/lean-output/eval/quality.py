@@ -8,6 +8,9 @@ from pathlib import Path
 sys.dont_write_bytecode = True; here = Path(__file__).resolve().parent; sys.path.insert(0, str(here))
 import real_common as c
 from run import load
+# Every test run gets its own network. Without that, hundreds of express test runs used up all free ports (EADDRINUSE) and passing tests looked failed.
+_env_sh = c.env_sh
+c.env_sh = lambda root, env, *cmd, timeout=200: _env_sh(root, env, "unshare", "-n", sys.executable, "-I", str(here / "lo.py"), *cmd, timeout=timeout)
 FINAL = {f.stem: f for f in (here / "final").glob("*.py")}
 
 def results(kind, d):
@@ -31,6 +34,7 @@ def caught(m, tests):
         keep = Path(d) / "_given"; shutil.copytree(Path(d) / folder, keep, symlinks=True); m.solve(d)
         shutil.rmtree(Path(d) / folder); shutil.copytree(tests or keep, Path(d) / folder, symlinks=True); shutil.rmtree(keep)
         good = results(m.KIND, d); base = {t for t, ok in good.items() if ok}; hit = []
+        assert len(base) > 1000, f"only {len(base)} tests pass on the reference: the scoring is broken"
         for name, f, old, new in m.MUTANTS:
             t = c.read(d, f); assert t.count(old) == 1, (name, t.count(old)); c.write(d, f, t.replace(old, new))
             r = results(m.KIND, d); c.write(d, f, t)
