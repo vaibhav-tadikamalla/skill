@@ -1,4 +1,0 @@
-- Any error in your last run is yours to fix first, never to explain away.
-- If you change what a function takes or returns, follow its callers up to the program's entry point and keep what they do.
-- Print under 60 lines per command. Guides may be read whole; otherwise never print a file or diff over 300 lines whole: let a command pick out what matters (`git diff -U0`, grep).
-- Write the smallest change that does the whole job; the same fault in another place is part of the job. Handle missing or odd data the way the code around it does. Never drop validation, error handling, security or requested tests.

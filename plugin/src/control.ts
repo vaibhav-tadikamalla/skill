@@ -2,7 +2,7 @@
 import { config, lastEvents, PARTS, save, saved, wipe, type Config, type Part } from './config.ts'
 
 const NAMES: Record<Part, string> = {
-  lean: 'lean    short rules that make work cheaper',
+  lean: 'lean    short rules that make work cheaper (standard profile only)',
   plan: 'plan    plan and check before "done" (small profile only)',
   map: 'map     shows Claude the code you ask about (projects with 400+ source files)',
   memory: 'memory  one sentence: save your corrections and rules',

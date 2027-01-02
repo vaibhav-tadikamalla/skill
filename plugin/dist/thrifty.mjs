@@ -94,7 +94,7 @@ function wipe(keep = /$^/) {
 
 // src/control.ts
 var NAMES = {
-  lean: "lean    short rules that make work cheaper",
+  lean: "lean    short rules that make work cheaper (standard profile only)",
   plan: 'plan    plan and check before "done" (small profile only)',
   map: "map     shows Claude the code you ask about (projects with 400+ source files)",
   memory: "memory  one sentence: save your corrections and rules"
@@ -139,108 +139,16 @@ To use it again: /thrifty:control on`;
   return `I do not know "${args2.join(" ").slice(0, 60)}". ${HELP}`;
 }
 
-// src/map/session.ts
-import { createHash } from "node:crypto";
-import { mkdirSync as mkdirSync2, readdirSync as readdirSync2, readFileSync as readFileSync2, renameSync as renameSync2, rmSync as rmSync2, statSync as statSync2, writeFileSync as writeFileSync2 } from "node:fs";
-import { join as join2 } from "node:path";
-var MAX_BYTES = 2e6;
-var KEEP_DAYS = 7;
-var Seen = class {
-  data = { code: {}, lists: {}, said: [] };
-  file;
-  /** Without an id nothing is remembered between calls. */
-  constructor(id) {
-    if (!id) return;
-    this.file = join2(dataDir(), "chats", createHash("sha256").update(id).digest("hex").slice(0, 24) + ".json");
-    try {
-      const d = JSON.parse(readFileSync2(this.file, "utf8"));
-      if (d.code && d.lists && Array.isArray(d.said)) this.data = d;
-    } catch {
-    }
-  }
-  /**
-   * The rows (`12\tcode`) of a definition that this chat has not seen. `now` is its full current text.
-   * Old text that is no longer in the file is forgotten, so code that changes back is shown again.
-   */
-  code(key, rows, now) {
-    const text2 = (r) => r.replace(/^\d+\t/, "");
-    const old = this.data.code[key];
-    if (!old) {
-      this.data.code[key] = rows.filter((r) => /^\d+\t/.test(r)).map(text2);
-      return { rows, before: false };
-    }
-    const left = count(now);
-    const kept = old.filter((t) => take(left, t));
-    const known = count(kept);
-    const fresh = rows.filter((r) => /^\d+\t/.test(r) && !take(known, text2(r)));
-    this.data.code[key] = [...kept, ...fresh.map(text2)];
-    const gone = old.length - kept.length;
-    const out2 = fresh.filter((r) => text2(r).trim());
-    if (gone) out2.push(`(${gone} line${gone > 1 ? "s" : ""} shown above ${gone > 1 ? "are" : "is"} no longer there)`);
-    return { rows: out2, before: true };
-  }
-  /** The entries of a list that are new or different. Moved line numbers alone do not count. */
-  list(key, groups) {
-    const plain = (g) => g.map((r) => r.replace(/^(\s*)\d+(\t|: )/, "$1").replace(/\d+(?=,|$| \()/g, "#")).join("\n");
-    const old = new Set(this.data.lists[key]);
-    this.data.lists[key] = [.../* @__PURE__ */ new Set([...old, ...groups.map(plain)])].slice(-400);
-    return groups.filter((g) => !old.has(plain(g)));
-  }
-  has(key) {
-    return !!this.data.code[key] || !!this.data.lists[key];
-  }
-  said(what) {
-    return this.data.said.includes(what);
-  }
-  /** True the first time only. */
-  once(what) {
-    if (this.data.said.includes(what)) return false;
-    this.data.said.push(what);
-    return true;
-  }
-  save() {
-    if (!this.file) return;
-    const s = JSON.stringify(this.data);
-    if (s.length > MAX_BYTES) return this.clear();
-    const dir = join2(dataDir(), "chats");
-    mkdirSync2(dir, { recursive: true, mode: 448 });
-    const tmp = `${this.file}.${process.pid}`;
-    writeFileSync2(tmp, s, { mode: 384 });
-    renameSync2(tmp, this.file);
-  }
-  /** The chat was emptied or summarised: what was shown is no longer there. */
-  clear() {
-    this.data = { code: {}, lists: {}, said: [] };
-    try {
-      if (this.file) rmSync2(this.file, { force: true });
-      const dir = join2(dataDir(), "chats"), old = Date.now() - KEEP_DAYS * 864e5;
-      for (const f of readdirSync2(dir)) if (statSync2(join2(dir, f)).mtimeMs < old) rmSync2(join2(dir, f), { force: true });
-    } catch {
-    }
-  }
-};
-function count(xs) {
-  const m = /* @__PURE__ */ new Map();
-  for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);
-  return m;
-}
-function take(m, x) {
-  const n = m.get(x) ?? 0;
-  if (!n) return false;
-  m.set(x, n - 1);
-  return true;
-}
-
 // src/map/uses.ts
-import { readFileSync as readFileSync4, realpathSync as realpathSync2 } from "node:fs";
-import { join as join5, posix, sep } from "node:path";
+import { readFileSync as readFileSync3, realpathSync as realpathSync2 } from "node:fs";
+import { join as join4, posix, sep } from "node:path";
 
 // src/map/store.ts
 import { DatabaseSync } from "node:sqlite";
 import { execFileSync } from "node:child_process";
-import { createHash as createHash2 } from "node:crypto";
-import { lstatSync, mkdirSync as mkdirSync3, readFileSync as readFileSync3, realpathSync, rmSync as rmSync3 } from "node:fs";
-import { join as join4 } from "node:path";
+import { createHash } from "node:crypto";
+import { lstatSync, mkdirSync as mkdirSync2, readFileSync as readFileSync2, realpathSync, rmSync as rmSync2 } from "node:fs";
+import { join as join3 } from "node:path";
 
 // node_modules/web-tree-sitter/tree-sitter.js
 var __defProp = Object.defineProperty;
@@ -429,12 +337,12 @@ var Tree = class _Tree {
       throw new TypeError("Argument must be a Tree");
     }
     C._ts_tree_get_changed_ranges_wasm(this[0], other[0]);
-    const count2 = C.getValue(TRANSFER_BUFFER, "i32");
+    const count = C.getValue(TRANSFER_BUFFER, "i32");
     const buffer = C.getValue(TRANSFER_BUFFER + SIZE_OF_INT, "i32");
-    const result = new Array(count2);
-    if (count2 > 0) {
+    const result = new Array(count);
+    if (count > 0) {
       let address = buffer;
-      for (let i2 = 0; i2 < count2; i2++) {
+      for (let i2 = 0; i2 < count; i2++) {
         result[i2] = unmarshalRange(address);
         address += SIZE_OF_RANGE;
       }
@@ -445,12 +353,12 @@ var Tree = class _Tree {
   /** Get the included ranges that were used to parse the syntax tree. */
   getIncludedRanges() {
     C._ts_tree_included_ranges_wasm(this[0]);
-    const count2 = C.getValue(TRANSFER_BUFFER, "i32");
+    const count = C.getValue(TRANSFER_BUFFER, "i32");
     const buffer = C.getValue(TRANSFER_BUFFER + SIZE_OF_INT, "i32");
-    const result = new Array(count2);
-    if (count2 > 0) {
+    const result = new Array(count);
+    if (count > 0) {
       let address = buffer;
-      for (let i2 = 0; i2 < count2; i2++) {
+      for (let i2 = 0; i2 < count; i2++) {
         result[i2] = unmarshalRange(address);
         address += SIZE_OF_RANGE;
       }
@@ -975,12 +883,12 @@ var Node = class {
   childrenForFieldId(fieldId) {
     marshalNode(this);
     C._ts_node_children_by_field_id_wasm(this.tree[0], fieldId);
-    const count2 = C.getValue(TRANSFER_BUFFER, "i32");
+    const count = C.getValue(TRANSFER_BUFFER, "i32");
     const buffer = C.getValue(TRANSFER_BUFFER + SIZE_OF_INT, "i32");
-    const result = new Array(count2);
-    if (count2 > 0) {
+    const result = new Array(count);
+    if (count > 0) {
       let address = buffer;
-      for (let i2 = 0; i2 < count2; i2++) {
+      for (let i2 = 0; i2 < count; i2++) {
         result[i2] = unmarshalNode(this.tree, address);
         address += SIZE_OF_NODE;
       }
@@ -1052,12 +960,12 @@ var Node = class {
     if (!this._children) {
       marshalNode(this);
       C._ts_node_children_wasm(this.tree[0]);
-      const count2 = C.getValue(TRANSFER_BUFFER, "i32");
+      const count = C.getValue(TRANSFER_BUFFER, "i32");
       const buffer = C.getValue(TRANSFER_BUFFER + SIZE_OF_INT, "i32");
-      this._children = new Array(count2);
-      if (count2 > 0) {
+      this._children = new Array(count);
+      if (count > 0) {
         let address = buffer;
-        for (let i2 = 0; i2 < count2; i2++) {
+        for (let i2 = 0; i2 < count; i2++) {
           this._children[i2] = unmarshalNode(this.tree, address);
           address += SIZE_OF_NODE;
         }
@@ -1075,12 +983,12 @@ var Node = class {
     if (!this._namedChildren) {
       marshalNode(this);
       C._ts_node_named_children_wasm(this.tree[0]);
-      const count2 = C.getValue(TRANSFER_BUFFER, "i32");
+      const count = C.getValue(TRANSFER_BUFFER, "i32");
       const buffer = C.getValue(TRANSFER_BUFFER + SIZE_OF_INT, "i32");
-      this._namedChildren = new Array(count2);
-      if (count2 > 0) {
+      this._namedChildren = new Array(count);
+      if (count > 0) {
         let address = buffer;
-        for (let i2 = 0; i2 < count2; i2++) {
+        for (let i2 = 0; i2 < count; i2++) {
           this._namedChildren[i2] = unmarshalNode(this.tree, address);
           address += SIZE_OF_NODE;
         }
@@ -1924,14 +1832,14 @@ var Query = class {
       maxStartDepth,
       timeoutMicros
     );
-    const count2 = C.getValue(TRANSFER_BUFFER, "i32");
+    const count = C.getValue(TRANSFER_BUFFER, "i32");
     const startAddress = C.getValue(TRANSFER_BUFFER + SIZE_OF_INT, "i32");
     const didExceedMatchLimit = C.getValue(TRANSFER_BUFFER + 2 * SIZE_OF_INT, "i32");
     const result = new Array();
     this.exceededMatchLimit = Boolean(didExceedMatchLimit);
     const captures = new Array();
     let address = startAddress;
-    for (let i2 = 0; i2 < count2; i2++) {
+    for (let i2 = 0; i2 < count; i2++) {
       const patternIndex = C.getValue(address, "i32");
       address += SIZE_OF_INT;
       const captureCount = C.getValue(address, "i32");
@@ -2179,12 +2087,12 @@ var Language = class _Language {
    */
   get supertypes() {
     C._ts_language_supertypes_wasm(this[0]);
-    const count2 = C.getValue(TRANSFER_BUFFER, "i32");
+    const count = C.getValue(TRANSFER_BUFFER, "i32");
     const buffer = C.getValue(TRANSFER_BUFFER + SIZE_OF_INT, "i32");
-    const result = new Array(count2);
-    if (count2 > 0) {
+    const result = new Array(count);
+    if (count > 0) {
       let address = buffer;
-      for (let i2 = 0; i2 < count2; i2++) {
+      for (let i2 = 0; i2 < count; i2++) {
         result[i2] = C.getValue(address, "i16");
         address += SIZE_OF_SHORT;
       }
@@ -2196,12 +2104,12 @@ var Language = class _Language {
    */
   subtypes(supertype) {
     C._ts_language_subtypes_wasm(this[0], supertype);
-    const count2 = C.getValue(TRANSFER_BUFFER, "i32");
+    const count = C.getValue(TRANSFER_BUFFER, "i32");
     const buffer = C.getValue(TRANSFER_BUFFER + SIZE_OF_INT, "i32");
-    const result = new Array(count2);
-    if (count2 > 0) {
+    const result = new Array(count);
+    if (count > 0) {
       let address = buffer;
-      for (let i2 = 0; i2 < count2; i2++) {
+      for (let i2 = 0; i2 < count; i2++) {
         result[i2] = C.getValue(address, "i16");
         address += SIZE_OF_SHORT;
       }
@@ -2797,8 +2705,8 @@ var Module2 = (() => {
               customSection.neededDynlibs.push(libname);
             }
           } else if (subsectionType === WASM_DYLINK_EXPORT_INFO) {
-            var count2 = getLEB();
-            while (count2--) {
+            var count = getLEB();
+            while (count--) {
               var symname = getString();
               var flags2 = getLEB();
               if (flags2 & WASM_SYMBOL_TLS) {
@@ -2806,8 +2714,8 @@ var Module2 = (() => {
               }
             }
           } else if (subsectionType === WASM_DYLINK_IMPORT_INFO) {
-            var count2 = getLEB();
-            while (count2--) {
+            var count = getLEB();
+            while (count--) {
               var modname = getString();
               var symname = getString();
               var flags2 = getLEB();
@@ -2996,9 +2904,9 @@ var Module2 = (() => {
       }
       return func2;
     }, "getWasmTableEntry");
-    var updateTableMap = /* @__PURE__ */ __name((offset, count2) => {
+    var updateTableMap = /* @__PURE__ */ __name((offset, count) => {
       if (functionsInTableMap) {
-        for (var i2 = offset; i2 < offset + count2; i2++) {
+        for (var i2 = offset; i2 < offset + count; i2++) {
           var item = getWasmTableEntry(i2);
           if (item) {
             functionsInTableMap.set(item, i2);
@@ -4137,12 +4045,12 @@ var Parser = class {
   /** Get the ranges of text that the parser will include when parsing. */
   getIncludedRanges() {
     C._ts_parser_included_ranges_wasm(this[0]);
-    const count2 = C.getValue(TRANSFER_BUFFER, "i32");
+    const count = C.getValue(TRANSFER_BUFFER, "i32");
     const buffer = C.getValue(TRANSFER_BUFFER + SIZE_OF_INT, "i32");
-    const result = new Array(count2);
-    if (count2 > 0) {
+    const result = new Array(count);
+    if (count > 0) {
       let address = buffer;
-      for (let i2 = 0; i2 < count2; i2++) {
+      for (let i2 = 0; i2 < count; i2++) {
         result[i2] = unmarshalRange(address);
         address += SIZE_OF_RANGE;
       }
@@ -4191,7 +4099,7 @@ var Parser = class {
 
 // src/map/extract.ts
 import { existsSync as existsSync2 } from "node:fs";
-import { extname, join as join3 } from "node:path";
+import { extname, join as join2 } from "node:path";
 import { fileURLToPath } from "node:url";
 var EXT = {
   ".ts": "typescript",
@@ -4207,8 +4115,8 @@ var EXT = {
 var langOf = (path) => EXT[extname(path)];
 var here = fileURLToPath(new URL(".", import.meta.url));
 var wasm = (file3, pkg) => {
-  const built = join3(here, file3);
-  return existsSync2(built) ? built : join3(here, "../../node_modules", pkg, file3);
+  const built = join2(here, file3);
+  return existsSync2(built) ? built : join2(here, "../../node_modules", pkg, file3);
 };
 var ready;
 var parsers = /* @__PURE__ */ new Map();
@@ -4241,7 +4149,7 @@ async function extract(path, text2) {
 }
 function python(root, text2) {
   const defs = [], imports = [];
-  const block2 = (node, parent, inFunction) => {
+  const block = (node, parent, inFunction) => {
     for (const n of node.namedChildren) if (n) statement(n, parent, inFunction);
   };
   const statement = (n, parent, inFunction) => {
@@ -4274,7 +4182,7 @@ function python(root, text2) {
       case "block":
       case "for_statement":
       case "while_statement":
-        return block2(n, parent, inFunction);
+        return block(n, parent, inFunction);
     }
   };
   const define = (n, parent, outer) => {
@@ -4285,9 +4193,9 @@ function python(root, text2) {
     const doc = first?.type === "expression_statement" && first.namedChildren[0]?.type === "string" ? first.text : "";
     const sig = oneLine(text2.slice(n.startIndex, body2.startIndex).replace(/:\s*(#.*)?$/, ""), 140);
     defs.push(make(name2, cls ? "class" : parent ? "method" : "function", parent, outer, sig, doc, cls ? doc : n.text));
-    block2(body2, parent ? `${parent}.${name2}` : name2, !cls);
+    block(body2, parent ? `${parent}.${name2}` : name2, !cls);
   };
-  block2(root, "", false);
+  block(root, "", false);
   return { defs, imports };
 }
 function pyImport(n, out2) {
@@ -4493,11 +4401,11 @@ function ftsTerm(word) {
 
 // src/map/store.ts
 var SCHEMA = 1;
-var MAX_BYTES2 = 512 * 1024;
+var MAX_BYTES = 512 * 1024;
 var RACY_MS = 2e3;
-var indexFile = (root) => join4(dataDir(), createHash2("sha256").update(root).digest("hex").slice(0, 16) + ".db");
+var indexFile = (root) => join3(dataDir(), createHash("sha256").update(root).digest("hex").slice(0, 16) + ".db");
 var discard = (root) => {
-  for (const end of ["", "-wal", "-shm"]) rmSync3(indexFile(root) + end, { force: true });
+  for (const end of ["", "-wal", "-shm"]) rmSync2(indexFile(root) + end, { force: true });
 };
 function git(root, args2, okCodes = [0]) {
   try {
@@ -4533,7 +4441,7 @@ var Store = class {
   constructor(root, file3) {
     this.root = root;
     if (!file3) {
-      mkdirSync3(dataDir(), { recursive: true, mode: 448 });
+      mkdirSync2(dataDir(), { recursive: true, mode: 448 });
       file3 = indexFile(root);
     }
     this.db = new DatabaseSync(file3);
@@ -4556,8 +4464,8 @@ var Store = class {
     for (const r of this.db.prepare("SELECT id, path, size, mtime, seen FROM files").all()) known.set(r.path, r);
     const changed = [], files = [];
     for (const path of sourceFiles(this.root)) {
-      const st = lstatSync(join4(this.root, path), { throwIfNoEntry: false });
-      if (!st?.isFile() || st.size > MAX_BYTES2) continue;
+      const st = lstatSync(join3(this.root, path), { throwIfNoEntry: false });
+      if (!st?.isFile() || st.size > MAX_BYTES) continue;
       files.push(path);
       const k = known.get(path);
       known.delete(path);
@@ -4576,7 +4484,7 @@ var Store = class {
     for (const c of changed) {
       const seen = Date.now();
       try {
-        const text2 = readFileSync3(join4(this.root, c.path), "utf8");
+        const text2 = readFileSync2(join3(this.root, c.path), "utf8");
         facts.push({ ...c, seen, ...await extract(c.path, text2) });
       } catch {
         facts.push({ ...c, seen, defs: [], imports: [] });
@@ -4701,9 +4609,9 @@ var Linker = class {
     this.aliases.sort((a, b) => b.scope.length - a.scope.length || b.prefix.length - a.prefix.length);
   }
   read(path) {
-    const full2 = realpathSync2(join5(this.store.root, path));
+    const full2 = realpathSync2(join4(this.store.root, path));
     if (!full2.startsWith(this.store.root + sep)) throw new Error("outside the project");
-    return readFileSync4(full2, "utf8");
+    return readFileSync3(full2, "utf8");
   }
   imports(path) {
     let i2 = this.importCache.get(path);
@@ -5009,67 +4917,33 @@ function useLines(linker, store, d, room) {
   else if (!dropped && u.docs.length <= 8) out2.push(`  This covers every line in the project that contains "${clean(d.name)}", as a whole-word grep would.`);
   return out2;
 }
-var lineCount = (b) => [b.head, ...b.code, ...b.uses].join("\n").length;
-var block = (d, head) => ({ key: `${d.path}#${full(d)}`, label: `${cut(full(d), 60)} (${span(d)})`, head, code: [], now: [], uses: [] });
-var current = (linker, d) => {
-  try {
-    return linker.read(d.path).split("\n").slice(d.line - 1, d.end).map(codeLine);
-  } catch {
-    return [];
-  }
-};
-function render(blocks, seen) {
-  const out2 = [], same = [];
-  let fresh = false;
-  for (const b of blocks) {
-    const before = seen.has(b.key);
-    const code = b.code.length ? seen.code(b.key, b.code, b.now) : { rows: [], before: false };
-    const uses = b.uses.length ? seen.list(b.key, [b.uses]).flat() : [];
-    const first = seen.once(b.key);
-    if (before ? !code.rows.length && !uses.length : !first) {
-      same.push(b.label);
-      continue;
-    }
-    fresh = true;
-    out2.push(b.head, ...code.before && code.rows.length ? ["  only the lines not shown above yet:"] : [], ...code.rows, ...uses);
-  }
-  if (!fresh) return [];
-  if (same.length) out2.push(`Shown above, unchanged: ${same.join(", ")}`);
-  return out2;
-}
-function answer(store, prompt2, seen = new Seen()) {
+function answer(store, prompt2) {
   const paths = [...prompt2.matchAll(/[\w@./-]+\.(?:tsx?|jsx?|mjs|cjs|py)\b/g)].map((m) => m[0].replace(/^\.?\//, ""));
   const found = [];
   for (const name2 of codeNames(prompt2)) {
     const defs = resolve(store, name2, paths);
     if (defs.length && !found.some((f) => f.defs[0].id === defs[0].id)) found.push({ name: name2, defs });
   }
-  const linker = new Linker(store);
-  const blocks = [];
+  const lines = [];
+  const linker = found.length ? new Linker(store) : void 0;
   const shown = found.slice(0, 4);
   let left = BUDGET_CHARS;
-  const size = (bs) => bs.reduce((n, b) => n + lineCount(b) + 1, -1);
   shown.forEach(({ defs }, i2) => {
-    const mine = [];
+    const block = [];
     const share = left / (shown.length - i2);
     defs.slice(0, 4).forEach((d, k) => {
-      const b = block(d, `- ${d.kind} ${clean(full(d))} at ${span(d)}: ${cut(d.sig, 140)}`);
-      mine.push(b);
+      block.push(`- ${d.kind} ${clean(full(d))} at ${span(d)}: ${cut(d.sig, 140)}`);
       if (defs.length > 2) return;
-      const room = () => (share - size(mine)) / (defs.length - k);
-      if (d.end > d.line) {
-        b.code = source(linker, d.path, d.line, d.end, Math.min(BODY_CHARS, room() / 2));
-        b.now = current(linker, d);
-      }
-      b.uses = useLines(linker, store, d, room());
+      const room = () => (share - block.join("\n").length) / (defs.length - k);
+      if (d.end > d.line) block.push(...source(linker, d.path, d.line, d.end, Math.min(BODY_CHARS, room() / 2)));
+      block.push(...useLines(linker, store, d, room()));
     });
-    if (defs.length > 4) mine.at(-1).uses.push(`  +${defs.length - 4} more definitions with this name`);
-    blocks.push(...mine);
-    left -= size(mine);
+    if (defs.length > 4) block.push(`  +${defs.length - 4} more definitions with this name`);
+    lines.push(...block);
+    left -= block.join("\n").length;
   });
-  const lines = found.length ? render(blocks, seen) : render(likely(store, prompt2, linker), seen);
+  if (!found.length) lines.push(...likely(store, prompt2, new Linker(store)));
   if (!lines.length) return "";
-  if (!found.length) lines.unshift("Best word matches for this request (may be wrong), best first:");
   return `Code map: a search of this project run just now, checked against the files on disk. Line numbers and code are the current file contents.
 ${lines.join("\n")}`;
 }
@@ -5102,58 +4976,48 @@ function likely(store, prompt2, linker, limit = 10) {
     if (near.length < 3 && !near.some((x) => x.line <= d.line && x.end >= d.end || d.line <= x.line && d.end >= x.end)) picked.push(d);
   }
   if (!picked.length) return [];
-  const out2 = [];
+  const out2 = ["Best word matches for this request (may be wrong), best first:"];
   let left = BUDGET_CHARS - 400;
   picked.forEach((d, i2) => {
-    const b = block(d, `- ${d.kind} ${cut(full(d), 80)} at ${span(d)}`), mine = [b];
-    if (i2 < 5) {
-      b.code = source(linker, d.path, d.line, d.end, 1800);
-      b.now = current(linker, d);
-    }
+    const block = [`- ${d.kind} ${cut(full(d), 80)} at ${span(d)}`];
+    if (i2 < 5) block.push(...source(linker, d.path, d.line, d.end, 1800));
     if (i2 < 3) {
       const u = linker.uses(d);
       const near = u.sure.filter((x) => !TEST.test(x.path) && !isImport(x.text) && !(x.path === d.path && x.line >= d.line && x.line <= d.end));
-      if (near.length && !u.cut) b.uses.push("  used at:", ...near.slice(0, 6).map((x) => {
+      if (near.length && !u.cut) block.push("  used at:", ...near.slice(0, 6).map((x) => {
         const f = enclosing(store, x);
         return `    ${clean(x.path)}:${x.line}${f ? ` (in ${cut(full(f), 60)})` : ""}: ${cut(x.text, 110)}`;
       }), ...near.length > 6 ? [`    +${near.length - 6} more`] : []);
       if (near.length <= 2 && !u.cut) {
         for (const f of new Map(near.map((x) => enclosing(store, x)).filter((f2) => f2 && f2.id !== d.id && !picked.includes(f2)).map((f2) => [f2.id, f2])).values())
-          if (f.end - f.line < BODY_LINES * 2) mine.push({ ...block(f, `  code of ${cut(full(f), 80)} at ${span(f)}`), code: source(linker, f.path, f.line, f.end, 2200), now: current(linker, f) });
+          if (f.end - f.line < BODY_LINES * 2) block.push(`  code of ${cut(full(f), 80)} at ${span(f)}`, ...source(linker, f.path, f.line, f.end, 2200));
       }
     }
-    const size = (bs) => bs.reduce((n, x) => n + lineCount(x) + 1, 0);
-    if (size(mine) > left) {
-      mine.length = 1;
-      b.code = [];
-      b.now = [];
-      b.uses = [];
-      if (size(mine) > left) return;
+    const text2 = block.join("\n");
+    if (text2.length + 1 > left) {
+      block.length = 1;
+      if (block[0].length + 1 > left) return;
     }
-    out2.push(...mine);
-    left -= size(mine);
+    out2.push(...block);
+    left -= block.join("\n").length + 1;
   });
   return out2;
 }
 
 // src/texts.ts
-import { readdirSync as readdirSync3, readFileSync as readFileSync5 } from "node:fs";
+import { readdirSync as readdirSync2, readFileSync as readFileSync4 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { join as join6 } from "node:path";
+import { join as join5 } from "node:path";
 var ROOT = new URL("..", import.meta.url);
-var file2 = (name2) => readFileSync5(new URL(`rules/${name2}`, ROOT), "utf8").trim();
+var file2 = (name2) => readFileSync4(new URL(`rules/${name2}`, ROOT), "utf8").trim();
 var MEMORY = "When the user corrects your work or mentions a rule, decision or fact about this project, save it to your memory before you finish, even if they do not ask you to remember it.";
-var MAP_HINT = `Notes on cost in this environment: every step sends the whole conversation again, so a few larger steps cost less than many small ones.
-- One search pattern can look for several names at once, and several files or line ranges can be read in the same step.
-- When the same mechanical edit is needed in many files, one script (sed, perl or python) followed by one look at \`git diff\` replaces reading and editing each file.
-- Search results and files already shown above are still valid and do not need a second look.`;
 var profileFor = (model) => !model ? void 0 : /haiku/i.test(model) ? "small" : "standard";
 function hasPages(dir, depth = 2) {
   const subs = [];
   try {
-    for (const e of readdirSync3(dir, { withFileTypes: true }).slice(0, 300)) {
+    for (const e of readdirSync2(dir, { withFileTypes: true }).slice(0, 300)) {
       if (e.isFile() && /\.(html?|vue|svelte|jsx|tsx|astro)$/i.test(e.name)) return true;
-      if (e.isDirectory() && !e.name.startsWith(".") && !/^(node_modules|dist|build|vendor|target|venv)$/.test(e.name)) subs.push(join6(dir, e.name));
+      if (e.isDirectory() && !e.name.startsWith(".") && !/^(node_modules|dist|build|vendor|target|venv)$/.test(e.name)) subs.push(join5(dir, e.name));
     }
   } catch {
     return false;
@@ -5163,7 +5027,7 @@ function hasPages(dir, depth = 2) {
 function docs(dir) {
   const list = (sub) => {
     try {
-      return readdirSync3(join6(dir, sub), { withFileTypes: true }).filter((e) => e.isFile() && /^[\w.-]{1,40}\.(md|rst|adoc)$/i.test(e.name)).map((e) => sub + e.name).sort();
+      return readdirSync2(join5(dir, sub), { withFileTypes: true }).filter((e) => e.isFile() && /^[\w.-]{1,40}\.(md|rst|adoc)$/i.test(e.name)).map((e) => sub + e.name).sort();
     } catch {
       return [];
     }
@@ -5184,26 +5048,24 @@ function brief(webcheckPath, web, guides = []) {
 function memoryOn(cwd) {
   const env = process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY;
   if (env && !/^(0|false)$/i.test(env)) return false;
-  const home = process.env.CLAUDE_CONFIG_DIR || join6(homedir2(), ".claude");
+  const home = process.env.CLAUDE_CONFIG_DIR || join5(homedir2(), ".claude");
   let on = true;
-  for (const f of [join6(home, "settings.json"), join6(cwd, ".claude/settings.json"), join6(cwd, ".claude/settings.local.json")])
+  for (const f of [join5(home, "settings.json"), join5(cwd, ".claude/settings.json"), join5(cwd, ".claude/settings.local.json")])
     try {
-      const v = JSON.parse(readFileSync5(f, "utf8")).autoMemoryEnabled;
+      const v = JSON.parse(readFileSync4(f, "utf8")).autoMemoryEnabled;
       if (typeof v === "boolean") on = v;
     } catch {
     }
   return on;
 }
-function startText(profile, c, cwd, large) {
+function startText(profile, c, cwd) {
   const on = (p) => !c.off.includes(p);
   const out2 = [];
   if (profile === "standard") {
     if (on("lean")) out2.push(["lean", file2("lean.md")]);
   } else {
     if (on("plan")) out2.push(["plan", brief(new URL("dist/webcheck.js", ROOT).pathname, hasPages(cwd), docs(cwd))]);
-    if (on("lean")) out2.push(["lean", file2("small.md")]);
   }
-  if (on("map") && large()) out2.push(["map", MAP_HINT]);
   if (on("memory") && memoryOn(cwd)) out2.push(["memory", MEMORY]);
   return { text: out2.map((x) => x[1]).filter(Boolean).join("\n\n"), parts: out2.filter((x) => x[1]).map((x) => x[0]) };
 }
@@ -5231,11 +5093,10 @@ function start2(input, c, cwd) {
   if (!model && input.source !== "startup") model = rememberedModel();
   if (model) rememberModel(model);
   else forgetModel();
-  if (input.source !== "resume") new Seen(text(input.session_id)).clear();
   const { profile, why, unknown } = choose(c, model);
-  let root;
-  const { text: context, parts: parts2 } = startText(profile, c, cwd, () => !!(root = largeRoot(cwd)));
-  if (root && input.source !== "compact" && input.source !== "clear") background(root);
+  const { text: context, parts: parts2 } = startText(profile, c, cwd);
+  const root = c.off.includes("map") || input.source === "compact" || input.source === "clear" ? void 0 : largeRoot(cwd);
+  if (root) background(root);
   log("start", { profile, why, parts: parts2, chars: context.length });
   return { context, ...unknown ? { user: "thrifty: Claude Code did not say which model runs, so the STANDARD profile is used. On Haiku, choose /thrifty:control small" } : {} };
 }
@@ -5245,7 +5106,7 @@ function modelSwitch(input, c, cwd) {
   if (model) rememberModel(model);
   const { profile, why } = choose(c, model);
   if (profile === before) return {};
-  const { text: context, parts: parts2 } = startText(profile, { ...c, off: [...c.off, "map", "memory"] }, cwd, () => false);
+  const { text: context, parts: parts2 } = startText(profile, { ...c, off: [...c.off, "memory"] }, cwd);
   log("switch", { profile, why, parts: parts2, chars: context.length });
   return context ? { context: `The model changed. These rules replace the working rules given at the start of the chat:
 
@@ -5266,11 +5127,9 @@ async function prompt(input, c, cwd) {
       log("map", { why: "index not ready yet" });
       return {};
     }
-    const seen = new Seen(text(input.session_id));
-    const context = answer(store, asked, seen);
+    const context = answer(store, asked);
     store.close();
-    seen.save();
-    log("map", { why: context ? "found code for the request" : "nothing (new) to show", chars: context.length, ms: Date.now() - began });
+    log("map", { why: context ? "found code for the request" : "nothing to show", chars: context.length, ms: Date.now() - began });
     return { context };
   } catch (e) {
     if (/malformed|not a database|corrupt/i.test(String(e?.message))) {
@@ -5304,7 +5163,7 @@ async function main() {
   if (event === "SessionStart") out2 = start2(input, c, cwd);
   else if (event === "PostModelSwitch") out2 = modelSwitch(input, c, cwd);
   else if (event === "UserPromptSubmit") out2 = await prompt(input, c, cwd);
-  else if (event === "SubagentStart" && choose(c, rememberedModel()).profile === "standard") out2 = { context: startText("standard", { ...c, off: [...c.off, "map", "memory"] }, cwd, () => false).text };
+  else if (event === "SubagentStart" && choose(c, rememberedModel()).profile === "standard") out2 = { context: startText("standard", { ...c, off: [...c.off, "memory"] }, cwd).text };
   if (!out2.context && !out2.user) return;
   process.stdout.write(JSON.stringify({ ...out2.user ? { systemMessage: out2.user } : {}, ...out2.context ? { hookSpecificOutput: { hookEventName: event, additionalContext: out2.context } } : {} }));
 }

@@ -10,12 +10,6 @@ const file = (name: string) => readFileSync(new URL(`rules/${name}`, ROOT), 'utf
 
 export const MEMORY = 'When the user corrects your work or mentions a rule, decision or fact about this project, save it to your memory before you finish, even if they do not ask you to remember it.'
 
-// Only in large projects. The map saves little without it: code-map's docs/ITERATIONS.md, round 3.
-export const MAP_HINT = `Notes on cost in this environment: every step sends the whole conversation again, so a few larger steps cost less than many small ones.
-- One search pattern can look for several names at once, and several files or line ranges can be read in the same step.
-- When the same mechanical edit is needed in many files, one script (sed, perl or python) followed by one look at \`git diff\` replaces reading and editing each file.
-- Search results and files already shown above are still valid and do not need a second look.`
-
 /** Haiku gets the small-model profile, everything else the standard one. Undefined when the name says neither. */
 export const profileFor = (model: string | undefined): Profile | undefined => !model ? undefined : /haiku/i.test(model) ? 'small' : 'standard'
 
@@ -63,17 +57,15 @@ export function memoryOn(cwd: string): boolean {
   return on
 }
 
-/** Everything for the start of a chat, in this order: lean-output or plan-check, the map's note, memory. */
-export function startText(profile: Profile, c: Config, cwd: string, large: () => boolean): { text: string; parts: string[] } {
+/** Everything for the start of a chat, in this order: lean-output or plan-check, then memory. The map speaks with each request instead. */
+export function startText(profile: Profile, c: Config, cwd: string): { text: string; parts: string[] } {
   const on = (p: Config['off'][number]) => !c.off.includes(p)
   const out: [string, string][] = []
   if (profile === 'standard') {
     if (on('lean')) out.push(['lean', file('lean.md')])
   } else {
     if (on('plan')) out.push(['plan', brief(new URL('dist/webcheck.js', ROOT).pathname, hasPages(cwd), docs(cwd))])
-    if (on('lean')) out.push(['lean', file('small.md')])
   }
-  if (on('map') && large()) out.push(['map', MAP_HINT])
   if (on('memory') && memoryOn(cwd)) out.push(['memory', MEMORY])
   return { text: out.map(x => x[1]).filter(Boolean).join('\n\n'), parts: out.filter(x => x[1]).map(x => x[0]) }
 }

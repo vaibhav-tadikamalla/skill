@@ -3,7 +3,7 @@ from common import *
 REPO = "werkzeug"; TESTS = r"^tests/"; GIVEN = ["tests/test_http.py", "tests/test_formparser.py", "tests/sansio/test_multipart.py"]
 PROMPT = """Some of our customers upload files whose names come out wrong on our side: the name is full of percent signs. It is not all customers, and we do not know which program they use. This is the werkzeug library that we run. Please find out what is wrong and fix it, and make sure it stays fixed.
 
-Run tests with `PYTHONPATH=src python3 -m pytest -q`."""
+Run tests with `PYTHONPATH=src python3 -m pytest -q tests --ignore=tests/test_debug.py --ignore=tests/test_serving.py --ignore=tests/middleware` (the three left out need a terminal or a network)."""
 F = "src/werkzeug/http.py"
 GOOD, BAD = "                # This might be the empty string, handled next.\n                encoding = encoding.lower()\n", "                # This might be the empty string, handled next.\n"
 DROP = {"tests/test_http.py": ["test_parse_options_header"]}

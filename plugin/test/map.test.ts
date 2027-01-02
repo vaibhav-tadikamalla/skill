@@ -8,7 +8,6 @@ import { extract } from '../src/map/extract.ts'
 import { answer, BUDGET_CHARS, codeNames } from '../src/map/lookup.ts'
 import { projectRoot, Store } from '../src/map/store.ts'
 import { Linker, mention } from '../src/map/uses.ts'
-import { Seen } from '../src/map/session.ts'
 import { searchWords, words } from '../src/map/words.ts'
 
 function project(files: Record<string, string>) {
@@ -215,26 +214,4 @@ test('says nothing for prompts that are not about code', async () => {
     await p.store.refresh()
     for (const q of ['commit and push', 'yes please', 'thanks, looks good']) assert.equal(answer(p.store, q), '')
   } finally { p.done() }
-})
-
-test('the same code is not sent twice in one chat, and changed code is sent again', async () => {
-  const data = mkdtempSync(join(tmpdir(), 'thrifty-data-')); process.env.THRIFTY_DATA = data
-  const p = project({
-    'src/a.ts': 'export function load(id: string) {\n  const x = 1\n  return id\n}\n', 'src/c.ts': 'export function other() {\n  return 7\n}\n',
-    'src/b.ts': "import { load } from './a'\n\nexport const show = () => load('1')\n",
-  })
-  const ask = async (q: string, chat = 'one') => { await p.store.refresh(); const seen = new Seen(chat); const a = answer(p.store, q, seen); seen.save(); return a }
-  try {
-    const first = await ask('change `load`')
-    assert.equal(first, answer(p.store, 'change `load`'), 'a new chat gets everything')
-    assert.equal(await ask('and `load` again'), '', 'nothing new, nothing said')
-    assert.match(await ask('`load`', 'two'), /return id/, 'another chat knows nothing of this')
-    const mixed = await ask('`load` and `other`')
-    assert.match(mixed, /return 7/); assert.match(mixed, /Shown above, unchanged: load \(src\/a\.ts:1-4\)/); assert.doesNotMatch(mixed, /return id/)
-    p.write('src/a.ts', 'export function load(id: string) {\n  const x = 2\n  return id\n}\n')
-    const edited = await ask('`load`')
-    assert.match(edited, /only the lines not shown above yet:\n2\t  const x = 2\n\(1 line shown above is no longer there\)/)
-    new Seen('one').clear()
-    assert.match(await ask('`load`'), /return id/, 'after /clear or compacting it is sent again')
-  } finally { p.done(); rmSync(data, { recursive: true }); delete process.env.THRIFTY_DATA }
 })

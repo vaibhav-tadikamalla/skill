@@ -7,11 +7,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { MAP_HINT, MEMORY, brief, docs, hasPages } from '../src/texts.ts'
+import { MEMORY, brief, docs, hasPages } from '../src/texts.ts'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)), BIN = join(ROOT, 'dist/thrifty.mjs')
 const json = (f: string) => JSON.parse(readFileSync(join(ROOT, f), 'utf8'))
-const lean = readFileSync(join(ROOT, 'rules/lean.md'), 'utf8').trim(), small = readFileSync(join(ROOT, 'rules/small.md'), 'utf8').trim()
+const lean = readFileSync(join(ROOT, 'rules/lean.md'), 'utf8').trim()
 
 function room(files: Record<string, string> = {}, git = true) {
   const dir = mkdtempSync(join(tmpdir(), 'thrifty-')), cwd = join(dir, 'app'), data = join(dir, 'data')
@@ -47,7 +47,7 @@ test('the model chooses the profile, in a fixed order', () => {
     const s = r.hook('SessionStart', SONNET), h = r.hook('SessionStart', HAIKU)
     assert.equal(s.text, `${lean}\n\n${MEMORY}`); assert.equal(s.user, '')
     assert.ok(h.text.startsWith('plan-check:')); assert.match(h.text, /here: README\.md;/)
-    assert.ok(h.text.indexOf('plan-check:') < h.text.indexOf(small) || !small); assert.ok(h.text.endsWith(MEMORY))
+    assert.ok(h.text.endsWith(`\n\n${MEMORY}`))
     assert.doesNotMatch(h.text, /as few responses as possible|No text between tool calls|No further checks/, 'nothing that contradicts plan-check')
     assert.equal(r.hook('SessionStart', SONNET).text, s.text, 'same bytes, so caching works')
     assert.ok(!r.hook('SessionStart', { source: 'startup', model: 'claude-opus-5-6' }).text.includes('plan-check:'))
@@ -119,16 +119,13 @@ test('the memory sentence is left out when built-in memory is off', () => {
   try { assert.equal(q.hook('SessionStart', SONNET, { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' }).text, lean) } finally { q.done() }
 })
 
-test('the map joins in large projects only, once per piece of code', () => {
+test('the map joins in large projects only', () => {
   const r = room({ 'a.ts': 'export function parseThing() {\n  return 1\n}\n' })
   const big = { THRIFTY_MIN_FILES: '1' }, ask = { prompt: 'what is parseThing?' }
   try {
-    assert.equal(r.hook('UserPromptSubmit', ask).text, ''); assert.ok(!r.hook('SessionStart', SONNET).text.includes(MAP_HINT))
-    assert.equal(r.hook('SessionStart', SONNET, big).text, `${lean}\n\n${MAP_HINT}\n\n${MEMORY}`)
+    assert.equal(r.hook('UserPromptSubmit', ask).text, '')
+    assert.equal(r.hook('SessionStart', SONNET, big).text, `${lean}\n\n${MEMORY}`, 'the start text does not depend on the size')
     assert.match(r.hook('UserPromptSubmit', ask, big).text, /parseThing at a\.ts:1/)
-    assert.equal(r.hook('UserPromptSubmit', ask, big).text, '', 'already in this chat')
-    r.hook('SessionStart', { source: 'compact' }, big)
-    assert.match(r.hook('UserPromptSubmit', ask, big).text, /parseThing at a\.ts:1/, 'compacting took it away')
     assert.equal(r.hook('UserPromptSubmit', { prompt: '/clear parseThing' }, big).text, '')
     assert.equal(r.hook('UserPromptSubmit', ask, { ...big, THRIFTY_OFF: 'map' }).text, '')
     assert.ok(!readFileSync(join(r.data, 'log.jsonl'), 'utf8').includes('parseThing'), 'no prompts or code in the log')

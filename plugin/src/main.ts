@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 import { config, forgetModel, log, rememberedModel, rememberModel, type Config, type Profile } from './config.ts'
 import { control } from './control.ts'
 import { answer } from './map/lookup.ts'
-import { Seen } from './map/session.ts'
 import { discard, projectRoot, sourceFiles, Store } from './map/store.ts'
 import { profileFor, startText } from './texts.ts'
 
@@ -19,7 +18,7 @@ const background = (root: string) =>
 
 const largeRoot = (cwd: string) => { try { const root = projectRoot(cwd); return root && sourceFiles(root).length >= minFiles() ? root : undefined } catch { return undefined } }
 
-interface Input { hook_event_name?: string; cwd?: string; source?: string; model?: unknown; to_model?: unknown; prompt?: unknown; session_id?: unknown }
+interface Input { hook_event_name?: string; cwd?: string; source?: string; model?: unknown; to_model?: unknown; prompt?: unknown }
 interface Output { context?: string; user?: string }
 
 const text = (x: unknown) => typeof x === 'string' && x ? x : undefined
@@ -35,11 +34,10 @@ function start(input: Input, c: Config, cwd: string): Output {
   let model = text(input.model)
   if (!model && input.source !== 'startup') model = rememberedModel()
   if (model) rememberModel(model); else forgetModel()
-  if (input.source !== 'resume') new Seen(text(input.session_id)).clear() // the earlier text is gone from the chat
   const { profile, why, unknown } = choose(c, model)
-  let root: string | undefined
-  const { text: context, parts } = startText(profile, c, cwd, () => !!(root = largeRoot(cwd)))
-  if (root && input.source !== 'compact' && input.source !== 'clear') background(root)
+  const { text: context, parts } = startText(profile, c, cwd)
+  const root = c.off.includes('map') || input.source === 'compact' || input.source === 'clear' ? undefined : largeRoot(cwd)
+  if (root) background(root)
   log('start', { profile, why, parts, chars: context.length })
   return { context, ...(unknown ? { user: 'thrifty: Claude Code did not say which model runs, so the STANDARD profile is used. On Haiku, choose /thrifty:control small' } : {}) }
 }
@@ -51,7 +49,7 @@ function modelSwitch(input: Input, c: Config, cwd: string): Output {
   if (model) rememberModel(model)
   const { profile, why } = choose(c, model)
   if (profile === before) return {}
-  const { text: context, parts } = startText(profile, { ...c, off: [...c.off, 'map', 'memory'] }, cwd, () => false)
+  const { text: context, parts } = startText(profile, { ...c, off: [...c.off, 'memory'] }, cwd)
   log('switch', { profile, why, parts, chars: context.length })
   return context ? { context: `The model changed. These rules replace the working rules given at the start of the chat:\n\n${context}`, user: `thrifty: now using the ${profile.toUpperCase()} profile (${why})` } : {}
 }
@@ -66,10 +64,9 @@ async function prompt(input: Input, c: Config, cwd: string): Promise<Output> {
   try {
     const store = new Store(root)
     if (!(await store.refresh(INLINE_FILES))) { store.close(); background(root); log('map', { why: 'index not ready yet' }); return {} }
-    const seen = new Seen(text(input.session_id))
-    const context = answer(store, asked, seen)
-    store.close(); seen.save()
-    log('map', { why: context ? 'found code for the request' : 'nothing (new) to show', chars: context.length, ms: Date.now() - began })
+    const context = answer(store, asked)
+    store.close()
+    log('map', { why: context ? 'found code for the request' : 'nothing to show', chars: context.length, ms: Date.now() - began })
     return { context }
   } catch (e) {
     // A damaged index would keep the map silent for ever, so it is thrown away and made again.
@@ -104,7 +101,7 @@ async function main() {
   else if (event === 'PostModelSwitch') out = modelSwitch(input, c, cwd)
   else if (event === 'UserPromptSubmit') out = await prompt(input, c, cwd)
   // Helpers get lean-output's rules, as its own version did. plan-check never spoke to them: a helper can not ask the user.
-  else if (event === 'SubagentStart' && choose(c, rememberedModel()).profile === 'standard') out = { context: startText('standard', { ...c, off: [...c.off, 'map', 'memory'] }, cwd, () => false).text }
+  else if (event === 'SubagentStart' && choose(c, rememberedModel()).profile === 'standard') out = { context: startText('standard', { ...c, off: [...c.off, 'memory'] }, cwd).text }
   if (!out.context && !out.user) return
   process.stdout.write(JSON.stringify({ ...(out.user ? { systemMessage: out.user } : {}), ...(out.context ? { hookSpecificOutput: { hookEventName: event, additionalContext: out.context } } : {}) }))
 }
