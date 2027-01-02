@@ -13,5 +13,5 @@
   "commands": [
     "/lean-output:setup on|off|status (typed by the user, not in the skill list)"
   ],
-  "measured": "limit 400, Sonnet, real work: -34.9% cost [-38.4, -31.2], 10/10 passed on both sides; the setup alone: no clear difference. See docs/RESULT.md."
+  "measured": "Sonnet, real work, rules + setting 400 against plain. Final exam on 2 new projects: -40.2% cost [-42.5, -37.5], as many tasks passed (8/10 and 8/10; the 2 misses are a fault in our check on every side). Older round w2: -34.9% [-38.4, -31.2], 10/10. Price: its tests caught 52 of 66 planted faults, plain's 59. The setting alone: no clear difference. See docs/RESULT.md."
 }

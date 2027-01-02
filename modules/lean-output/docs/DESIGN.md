@@ -46,4 +46,5 @@ C is the reserve approach if A and B fail.
   since v0.2 with 400 (1,133 tokens less), because 150 made Claude pick the right skill less often (8/20 against 24/40; with 400 18/30).
   It is opt-in: it is the user's file, 400 still hides one skill, and on real work it gave no clear saving.
 - The trimming hook was **deleted**: it fired 0 times in the 100 runs with the final rules, because Claude already sends noisy output to a file.
+- A hook that stops big prints **before** they run was built in the final round and **deleted**: it never acted on Haiku and was not proven on Sonnet (`docs/RESULT.md`).
   So approach A plus the setup is what remains. The original output is kept in that log file, by rule and not by force.
