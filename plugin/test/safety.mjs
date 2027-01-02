@@ -18,7 +18,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 function ask(cwd, prompt, env = {}, raw) {
   const data = env.THRIFTY_DATA ?? join(cwd, '..', 'data-' + cwd.split('/').pop())
   const t = Date.now()
-  const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', CLI], { input: raw ?? JSON.stringify({ hook_event_name: 'UserPromptSubmit', cwd, prompt }), encoding: 'utf8', timeout: 15000, env: { PATH: process.env.PATH, HOME: box, THRIFTY_MIN_FILES: '1', THRIFTY_DATA: data, ...env } })
+  const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', CLI], { input: raw ?? JSON.stringify({ hook_event_name: 'UserPromptSubmit', cwd, prompt }), encoding: 'utf8', timeout: 15000, env: { PATH: process.env.PATH, HOME: box, THRIFTY_MIN_FILES: '1', THRIFTY_ON: 'map', THRIFTY_DATA: data, ...env } })
   const ms = Date.now() - t
   slowest = Math.max(slowest, ms)
   let text = '', valid = true
@@ -104,7 +104,7 @@ console.log(`\n5. a huge project (${HUGE} files)`)
   report('name used in every file', ask(d, 'change `shared`', env))
   report('plain words', ask(d, 'where is the shared thing returned for each page', env))
   writeFileSync(join(d, 'p0/f77.ts'), 'export function thing77() {\n  return "new1"\n}\n'); { const x = ask(d, 'change `thing77`', env); report('one file edited', x, /new1/.test(x.text)) }
-  const many = await Promise.all(Array.from({ length: 4 }, () => new Promise(done => { const t0 = Date.now(), p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', CLI], { env: { PATH: process.env.PATH, HOME: box, THRIFTY_MIN_FILES: '1', ...env } }); p.stdin.end(JSON.stringify({ hook_event_name: 'UserPromptSubmit', cwd: d, prompt: 'change `thing77`' })); p.on('close', c => done({ c, ms: Date.now() - t0 })) })))
+  const many = await Promise.all(Array.from({ length: 4 }, () => new Promise(done => { const t0 = Date.now(), p = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', CLI], { env: { PATH: process.env.PATH, HOME: box, THRIFTY_MIN_FILES: '1', THRIFTY_ON: 'map', ...env } }); p.stdin.end(JSON.stringify({ hook_event_name: 'UserPromptSubmit', cwd: d, prompt: 'change `thing77`' })); p.on('close', c => done({ c, ms: Date.now() - t0 })) })))
   const worst = Math.max(...many.map(m => m.ms)); if (many.some(m => m.c) || worst > LIMIT) failed++
   console.log(`${many.some(m => m.c) || worst > LIMIT ? 'BAD ' : 'good'} four questions at once: slowest ${worst} ms`)
 }

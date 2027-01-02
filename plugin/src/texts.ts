@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { Config, Profile } from './config.ts'
+import { active, type Config, type Part, type Profile } from './config.ts'
 
 const ROOT = new URL('..', import.meta.url)
 const file = (name: string) => readFileSync(new URL(`rules/${name}`, ROOT), 'utf8').trim()
@@ -59,7 +59,7 @@ export function memoryOn(cwd: string): boolean {
 
 /** Everything for the start of a chat, in this order: lean-output or plan-check, then memory. The map speaks with each request instead. */
 export function startText(profile: Profile, c: Config, cwd: string): { text: string; parts: string[] } {
-  const on = (p: Config['off'][number]) => !c.off.includes(p)
+  const on = (p: Part) => active(c, profile, p)
   const out: [string, string][] = []
   if (profile === 'standard') {
     if (on('lean')) out.push(['lean', file('lean.md')])

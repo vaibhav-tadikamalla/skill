@@ -1,0 +1,64 @@
+{"task": "e7_upload_names", "arm": "thrifty", "rep": 1, "caught": 1, "of": 1, "off": 0, "tests": 32, "missed": [], "test_lines": 22, "src_lines": 11}
+{"task": "e4_take_while", "arm": "plain", "rep": 1, "caught": 7, "of": 7, "off": 0, "tests": 6, "missed": [], "test_lines": 92, "src_lines": 111}
+{"task": "e6_parser_leak", "arm": "thrifty", "rep": 1, "caught": 2, "of": 2, "off": 0, "tests": 58, "missed": [], "test_lines": 34, "src_lines": 2}
+{"task": "e4_take_while", "arm": "thrifty", "rep": 1, "caught": 7, "of": 7, "off": 0, "tests": 4, "missed": [], "test_lines": 54, "src_lines": 113}
+{"task": "e1_find_options", "arm": "plain", "rep": 1, "caught": 5, "of": 6, "off": 8, "tests": 33, "missed": ["empty directories missed"], "test_lines": 95, "src_lines": 112}
+{"task": "e4_take_while", "arm": "lean", "rep": 1, "caught": 7, "of": 7, "off": 0, "tests": 4, "missed": [], "test_lines": 58, "src_lines": 101}
+{"task": "e2_salt_reports", "arm": "lean", "rep": 1, "caught": 3, "of": 3, "off": 0, "tests": 108, "missed": [], "test_lines": 25, "src_lines": 5}
+{"task": "e4_take_while", "arm": "rivals", "rep": 1, "caught": 7, "of": 7, "off": 0, "tests": 4, "missed": [], "test_lines": 57, "src_lines": 111}
+{"task": "e5_reply_vary", "arm": "plain", "rep": 1, "caught": 4, "of": 6, "off": 7, "tests": 112, "missed": ["empty text accepted", "only the first bad name is checked"], "test_lines": 112, "src_lines": 67}
+{"task": "e6_parser_leak", "arm": "plain", "rep": 1, "caught": 2, "of": 2, "off": 0, "tests": 59, "missed": [], "test_lines": 71, "src_lines": 2}
+{"task": "e8_sql_reports", "arm": "rivals", "rep": 1, "caught": 3, "of": 3, "off": 0, "tests": 57, "missed": [], "test_lines": 45, "src_lines": 8}
+{"task": "e6_parser_leak", "arm": "rivals", "rep": 1, "caught": 2, "of": 2, "off": 0, "tests": 59, "missed": [], "test_lines": 55, "src_lines": 2}
+{"task": "e8_sql_reports", "arm": "thrifty", "rep": 1, "caught": 3, "of": 3, "off": 0, "tests": 57, "missed": [], "test_lines": 30, "src_lines": 4}
+{"task": "e3_async_close", "arm": "rivals", "rep": 1, "caught": 7, "of": 7, "off": 0, "tests": 6, "missed": [], "test_lines": 56, "src_lines": 37}
+{"task": "e8_sql_reports", "arm": "plain", "rep": 1, "caught": 3, "of": 3, "off": 0, "tests": 57, "missed": [], "test_lines": 49, "src_lines": 4}
+{"task": "e7_upload_names", "arm": "plain", "rep": 1, "caught": 1, "of": 1, "off": 0, "tests": 135, "missed": [], "test_lines": 37, "src_lines": 13}
+{"task": "e2_salt_reports", "arm": "rivals", "rep": 1, "caught": 3, "of": 3, "off": 1, "tests": 112, "missed": [], "test_lines": 40, "src_lines": 8}
+{"task": "e3_async_close", "arm": "thrifty", "rep": 1, "caught": 7, "of": 7, "off": 0, "tests": 4, "missed": [], "test_lines": 41, "src_lines": 39}
+{"task": "e1_find_options", "arm": "thrifty", "rep": 1, "caught": 5, "of": 6, "off": 3, "tests": 21, "missed": ["empty directories missed"], "test_lines": 54, "src_lines": 97}
+{"task": "e3_async_close", "arm": "lean", "rep": 1, "caught": 7, "of": 7, "off": 0, "tests": 4, "missed": [], "test_lines": 41, "src_lines": 48}
+{"task": "e1_find_options", "arm": "rivals", "rep": 1, "caught": 5, "of": 6, "off": 5, "tests": 24, "missed": ["empty directories missed"], "test_lines": 72, "src_lines": 105}
+{"task": "e5_reply_vary", "arm": "thrifty", "rep": 1, "caught": 6, "of": 6, "off": 5, "tests": 104, "missed": [], "test_lines": 56, "src_lines": 56}
+{"task": "e3_async_close", "arm": "plain", "rep": 1, "caught": 7, "of": 7, "off": 0, "tests": 10, "missed": [], "test_lines": 83, "src_lines": 59}
+{"task": "e1_find_options", "arm": "lean", "rep": 1, "caught": 5, "of": 6, "off": 4, "tests": 24, "missed": ["empty directories missed"], "test_lines": 85, "src_lines": 102}
+{"task": "e6_parser_leak", "arm": "lean", "rep": 1, "caught": 2, "of": 2, "off": 0, "tests": 58, "missed": [], "test_lines": 38, "src_lines": 2}
+{"task": "e7_upload_names", "arm": "rivals", "rep": 1, "caught": 1, "of": 1, "off": 0, "tests": 133, "missed": [], "test_lines": 16, "src_lines": 11}
+{"task": "e2_salt_reports", "arm": "thrifty", "rep": 1, "caught": 3, "of": 3, "off": 0, "tests": 5, "missed": [], "test_lines": 33, "src_lines": 3}
+{"task": "e8_sql_reports", "arm": "lean", "rep": 1, "caught": 3, "of": 3, "off": 0, "tests": 57, "missed": [], "test_lines": 37, "src_lines": 4}
+{"task": "e5_reply_vary", "arm": "lean", "rep": 1, "caught": 4, "of": 6, "off": 5, "tests": 109, "missed": ["empty text accepted", "only the first bad name is checked"], "test_lines": 54, "src_lines": 60}
+{"task": "e7_upload_names", "arm": "lean", "rep": 1, "caught": 1, "of": 1, "off": 0, "tests": 105, "missed": [], "test_lines": 10, "src_lines": 12}
+{"task": "e4_take_while", "arm": "rivals", "rep": 2, "caught": 7, "of": 7, "off": 0, "tests": 5, "missed": [], "test_lines": 74, "src_lines": 100}
+{"task": "e2_salt_reports", "arm": "plain", "rep": 1, "caught": 3, "of": 3, "off": 1, "tests": 115, "missed": [], "test_lines": 53, "src_lines": 5}
+{"task": "e2_salt_reports", "arm": "thrifty", "rep": 2, "caught": 3, "of": 3, "off": 1, "tests": 110, "missed": [], "test_lines": 37, "src_lines": 7}
+{"task": "e5_reply_vary", "arm": "thrifty", "rep": 2, "caught": 5, "of": 6, "off": 5, "tests": 108, "missed": ["empty text accepted"], "test_lines": 48, "src_lines": 59}
+{"task": "e5_reply_vary", "arm": "rivals", "rep": 1, "caught": 3, "of": 6, "off": 5, "tests": 104, "missed": ["header of reply.raw is lost", "empty text accepted", "only the first bad name is checked"], "test_lines": 57, "src_lines": 64}
+{"task": "e6_parser_leak", "arm": "plain", "rep": 2, "caught": 2, "of": 2, "off": 0, "tests": 62, "missed": [], "test_lines": 65, "src_lines": 2}
+{"task": "e8_sql_reports", "arm": "thrifty", "rep": 2, "caught": 3, "of": 3, "off": 0, "tests": 57, "missed": [], "test_lines": 31, "src_lines": 7}
+{"task": "e6_parser_leak", "arm": "rivals", "rep": 2, "caught": 2, "of": 2, "off": 0, "tests": 62, "missed": [], "test_lines": 48, "src_lines": 2}
+{"task": "e4_take_while", "arm": "plain", "rep": 2, "caught": 7, "of": 7, "off": 0, "tests": 5, "missed": [], "test_lines": 78, "src_lines": 112}
+{"task": "e6_parser_leak", "arm": "lean", "rep": 2, "caught": 2, "of": 2, "off": 0, "tests": 58, "missed": [], "test_lines": 42, "src_lines": 2}
+{"task": "e7_upload_names", "arm": "lean", "rep": 2, "caught": 1, "of": 1, "off": 0, "tests": 104, "missed": [], "test_lines": 20, "src_lines": 11}
+{"task": "e8_sql_reports", "arm": "plain", "rep": 2, "caught": 3, "of": 3, "off": 0, "tests": 57, "missed": [], "test_lines": 62, "src_lines": 5}
+{"task": "e7_upload_names", "arm": "rivals", "rep": 2, "caught": 1, "of": 1, "off": 0, "tests": 34, "missed": [], "test_lines": 22, "src_lines": 12}
+{"task": "e1_find_options", "arm": "rivals", "rep": 2, "caught": 5, "of": 6, "off": 3, "tests": 22, "missed": ["empty directories missed"], "test_lines": 86, "src_lines": 107}
+{"task": "e7_upload_names", "arm": "thrifty", "rep": 2, "caught": 1, "of": 1, "off": 0, "tests": 132, "missed": [], "test_lines": 26, "src_lines": 12}
+{"task": "e5_reply_vary", "arm": "lean", "rep": 2, "caught": 5, "of": 6, "off": 6, "tests": 109, "missed": ["empty text accepted"], "test_lines": 48, "src_lines": 60}
+{"task": "e5_reply_vary", "arm": "rivals", "rep": 2, "caught": 4, "of": 6, "off": 7, "tests": 104, "missed": ["case matters", "header of reply.raw is lost"], "test_lines": 59, "src_lines": 65}
+{"task": "e5_reply_vary", "arm": "plain", "rep": 2, "caught": 6, "of": 6, "off": 7, "tests": 114, "missed": [], "test_lines": 134, "src_lines": 73}
+{"task": "e4_take_while", "arm": "lean", "rep": 2, "caught": 7, "of": 7, "off": 0, "tests": 3, "missed": [], "test_lines": 61, "src_lines": 101}
+{"task": "e8_sql_reports", "arm": "lean", "rep": 2, "caught": 3, "of": 3, "off": 0, "tests": 57, "missed": [], "test_lines": 30, "src_lines": 4}
+{"task": "e1_find_options", "arm": "plain", "rep": 2, "caught": 5, "of": 6, "off": 8, "tests": 38, "missed": ["missing reference file accepted"], "test_lines": 111, "src_lines": 118}
+{"task": "e3_async_close", "arm": "plain", "rep": 2, "caught": 7, "of": 7, "off": 0, "tests": 11, "missed": [], "test_lines": 93, "src_lines": 56}
+{"task": "e7_upload_names", "arm": "plain", "rep": 2, "caught": 1, "of": 1, "off": 0, "tests": 134, "missed": [], "test_lines": 31, "src_lines": 12}
+{"task": "e6_parser_leak", "arm": "thrifty", "rep": 2, "caught": 2, "of": 2, "off": 0, "tests": 58, "missed": [], "test_lines": 32, "src_lines": 2}
+{"task": "e2_salt_reports", "arm": "lean", "rep": 2, "caught": 2, "of": 3, "off": 1, "tests": 109, "missed": ["bug A"], "test_lines": 32, "src_lines": 3}
+{"task": "e3_async_close", "arm": "thrifty", "rep": 2, "caught": 7, "of": 7, "off": 0, "tests": 3, "missed": [], "test_lines": 21, "src_lines": 43}
+{"task": "e1_find_options", "arm": "lean", "rep": 2, "caught": 5, "of": 6, "off": 3, "tests": 20, "missed": ["empty directories missed"], "test_lines": 62, "src_lines": 102}
+{"task": "e1_find_options", "arm": "thrifty", "rep": 2, "caught": 5, "of": 6, "off": 4, "tests": 23, "missed": ["empty directories missed"], "test_lines": 60, "src_lines": 92}
+{"task": "e2_salt_reports", "arm": "rivals", "rep": 2, "caught": 3, "of": 3, "off": 1, "tests": 112, "missed": [], "test_lines": 43, "src_lines": 4}
+{"task": "e3_async_close", "arm": "rivals", "rep": 2, "caught": 7, "of": 7, "off": 0, "tests": 6, "missed": [], "test_lines": 65, "src_lines": 38}
+{"task": "e3_async_close", "arm": "lean", "rep": 2, "caught": 7, "of": 7, "off": 0, "tests": 15, "missed": [], "test_lines": 51, "src_lines": 56}
+{"task": "e4_take_while", "arm": "thrifty", "rep": 2, "caught": 7, "of": 7, "off": 0, "tests": 4, "missed": [], "test_lines": 57, "src_lines": 107}
+{"task": "e8_sql_reports", "arm": "rivals", "rep": 2, "caught": 3, "of": 3, "off": 0, "tests": 57, "missed": [], "test_lines": 44, "src_lines": 7}
+{"task": "e2_salt_reports", "arm": "plain", "rep": 2, "caught": 3, "of": 3, "off": 1, "tests": 114, "missed": [], "test_lines": 65, "src_lines": 5}

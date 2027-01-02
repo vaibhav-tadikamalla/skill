@@ -1,5 +1,6 @@
 {
   "name": "thrifty",
+  "description": "thrifty, a Claude Code plugin that makes the same coding work cheaper. Measured, with all results.",
   "owner": { "name": "vaibhav-tadikamalla" },
-  "plugins": [{ "name": "thrifty", "source": "./plugin", "description": "The same coding work for less: tested rules, a code map for large projects, and a profile that fits the model." }]
+  "plugins": [{ "name": "thrifty", "source": "./plugin", "description": "The same coding work for less: 43% cheaper on Sonnet in our exam. Tested rules, a profile for Haiku, an optional code map." }]
 }

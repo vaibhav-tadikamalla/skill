@@ -7,7 +7,7 @@ In Claude Code:
 ```
 /plugin install thrifty --marketplace vaibhav-tadikamalla/skill
 ```
-Say yes to the two questions, then type `/clear`.
+(Until the pull request is merged: `vaibhav-tadikamalla/skill#product/join`.) Agree when it asks, then type `/clear`.
 
 ## 2. Check that it runs
 ```

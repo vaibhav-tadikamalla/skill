@@ -82,3 +82,6 @@ But no edit script failed in any of the 12 chats, so the line had nothing to rep
 When the index was not ready, every question started its own full index build. Twelve questions in the same second then gave "database is locked" and seven silent answers.
 Now one builder works at a time (a small lock file that does not count when its owner is gone). Fixed before the exam version was frozen.
 Still slow: twelve questions in the same second right after an edit took up to 8 s on 4 cores. Four at once stay under 5 s. After 10 s Claude Code goes on without the map.
+
+## After the final exam
+The plugin with all parts cost $1.951, lean-output alone $1.948 (Sonnet, 16 runs each). By the rule written before the runs, lean-output alone became the default there. See `eval/FROZEN.md`.

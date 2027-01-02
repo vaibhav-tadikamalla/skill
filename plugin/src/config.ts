@@ -6,7 +6,12 @@ import { join } from 'node:path'
 export const PARTS = ['lean', 'plan', 'map', 'memory'] as const
 export type Part = typeof PARTS[number]
 export type Profile = 'standard' | 'small'
-export interface Config { enabled: boolean; profile: 'auto' | Profile; off: Part[] }
+/** `on` and `off` hold only what the user switched; the rest follows DEFAULT. */
+export interface Config { enabled: boolean; profile: 'auto' | Profile; on: Part[]; off: Part[] }
+
+/** What runs without any choice. In the final exam the map and the memory sentence did not make lean-output cheaper, so they are a choice there. */
+export const DEFAULT: Record<Profile, Part[]> = { standard: ['lean'], small: ['plan', 'map', 'memory'] }
+export const active = (c: Config, profile: Profile, part: Part) => !c.off.includes(part) && (c.on.includes(part) || DEFAULT[profile].includes(part))
 
 export const dataDir = () => process.env.THRIFTY_DATA || process.env.CLAUDE_PLUGIN_DATA || join(homedir(), '.cache', 'thrifty')
 const file = (name: string) => join(dataDir(), name)
@@ -18,16 +23,18 @@ const profileOf = (x: unknown): Config['profile'] => x === 'standard' || x === '
 export function saved(): Config {
   let c: any = {}
   try { c = JSON.parse(readFileSync(file('config.json'), 'utf8')) ?? {} } catch { /* defaults */ }
-  return { enabled: c.enabled !== false, profile: profileOf(c.profile), off: Array.isArray(c.off) ? c.off.filter(isPart) : [] }
+  const parts = (x: unknown) => Array.isArray(x) ? x.filter(isPart) : []
+  return { enabled: c.enabled !== false, profile: profileOf(c.profile), on: parts(c.on), off: parts(c.off) }
 }
 
-/** The saved choice, with THRIFTY=off, THRIFTY_PROFILE and THRIFTY_OFF=map,memory on top. */
+/** The saved choice, with THRIFTY=off, THRIFTY_PROFILE, THRIFTY_ON=map and THRIFTY_OFF=map,memory on top. */
 export function config(): Config {
-  const c = saved(), env = process.env
+  const c = saved(), env = process.env, list = (s = '') => s.split(',').map(x => x.trim().toLowerCase()).filter(isPart)
   return {
     enabled: c.enabled && !/^(off|0|false)$/i.test(env.THRIFTY ?? ''),
     profile: env.THRIFTY_PROFILE ? profileOf(env.THRIFTY_PROFILE.toLowerCase()) : c.profile,
-    off: [...new Set([...c.off, ...(env.THRIFTY_OFF ?? '').split(',').map(s => s.trim().toLowerCase()).filter(isPart)])],
+    on: [...new Set([...c.on, ...list(env.THRIFTY_ON)])],
+    off: [...new Set([...c.off.filter(p => !list(env.THRIFTY_ON).includes(p)), ...list(env.THRIFTY_OFF)])],
   }
 }
 

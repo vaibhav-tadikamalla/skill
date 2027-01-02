@@ -9,6 +9,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { homedir } from "node:os";
 import { join } from "node:path";
 var PARTS = ["lean", "plan", "map", "memory"];
+var DEFAULT = { standard: ["lean"], small: ["plan", "map", "memory"] };
+var active = (c, profile, part) => !c.off.includes(part) && (c.on.includes(part) || DEFAULT[profile].includes(part));
 var dataDir = () => process.env.THRIFTY_DATA || process.env.CLAUDE_PLUGIN_DATA || join(homedir(), ".cache", "thrifty");
 var file = (name2) => join(dataDir(), name2);
 var isPart = (x) => PARTS.includes(x);
@@ -19,14 +21,16 @@ function saved() {
     c = JSON.parse(readFileSync(file("config.json"), "utf8")) ?? {};
   } catch {
   }
-  return { enabled: c.enabled !== false, profile: profileOf(c.profile), off: Array.isArray(c.off) ? c.off.filter(isPart) : [] };
+  const parts2 = (x) => Array.isArray(x) ? x.filter(isPart) : [];
+  return { enabled: c.enabled !== false, profile: profileOf(c.profile), on: parts2(c.on), off: parts2(c.off) };
 }
 function config() {
-  const c = saved(), env = process.env;
+  const c = saved(), env = process.env, list = (s = "") => s.split(",").map((x) => x.trim().toLowerCase()).filter(isPart);
   return {
     enabled: c.enabled && !/^(off|0|false)$/i.test(env.THRIFTY ?? ""),
     profile: env.THRIFTY_PROFILE ? profileOf(env.THRIFTY_PROFILE.toLowerCase()) : c.profile,
-    off: [.../* @__PURE__ */ new Set([...c.off, ...(env.THRIFTY_OFF ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(isPart)])]
+    on: [.../* @__PURE__ */ new Set([...c.on, ...list(env.THRIFTY_ON)])],
+    off: [.../* @__PURE__ */ new Set([...c.off.filter((p) => !list(env.THRIFTY_ON).includes(p)), ...list(env.THRIFTY_OFF)])]
   };
 }
 function write(path, text2) {
@@ -96,9 +100,10 @@ function wipe(keep = /$^/) {
 var NAMES = {
   lean: "lean    short rules that make work cheaper (standard profile only)",
   plan: 'plan    plan and check before "done" (small profile only)',
-  map: "map     shows Claude the code you ask about (projects with 400+ source files)",
+  map: "map     shows Claude the code you ask about (git projects with 400+ source files)",
   memory: "memory  one sentence: save your corrections and rules"
 };
+var NEVER = { standard: "plan", small: "lean" };
 var HELP = "Use: status | auto | standard | small | on [part] | off [part] | undo. Parts: lean, plan, map, memory.";
 var NEXT = "It counts from your next chat (or after /clear).";
 function status(c) {
@@ -107,7 +112,8 @@ function status(c) {
   const events = lastEvents(8).map((e) => `  ${String(e.t ?? "").slice(0, 16).replace("T", " ")}  ${e.event}: ${[e.profile && `profile ${e.profile}`, e.why, e.parts?.length && `sent ${e.parts.join(" + ")}`, e.chars !== void 0 && `${e.chars} characters`, e.ms !== void 0 && `${e.ms} ms`, e.message].filter(Boolean).join(", ")}`);
   return [
     `thrifty is ${c.enabled ? "ON" : "OFF"}. Profile: ${how}.${byEnv ? " (A THRIFTY... environment variable changes your saved choice.)" : ""}`,
-    ...PARTS.map((p) => `  ${c.off.includes(p) ? "off" : "on "} ${NAMES[p]}`),
+    "Parts (first column: standard profile, second: small profile):",
+    ...PARTS.map((p) => `  ${["standard", "small"].map((f) => NEVER[f] === p ? " - " : active(c, f, p) ? "on " : "off").join(" ")} ${NAMES[p]}`),
     "What ran last (kept only on this computer; times in UTC):",
     ...events.length ? events : ["  nothing yet"],
     HELP
@@ -126,12 +132,13 @@ function control(args2) {
       save({ ...c, enabled: cmd === "on" });
       return `thrifty is ${cmd}. ${cmd === "on" ? NEXT : "Rules already in this chat stay until /clear."}`;
     }
-    save({ ...c, off: cmd === "off" ? [.../* @__PURE__ */ new Set([...c.off, part])] : c.off.filter((p) => p !== part) });
+    const without = (l) => l.filter((p) => p !== part);
+    save({ ...c, on: cmd === "on" ? [...without(c.on), part] : without(c.on), off: cmd === "off" ? [...without(c.off), part] : without(c.off) });
     return `${part} is ${cmd}. ${NEXT}`;
   }
   if (cmd === "undo") {
     const n = wipe();
-    save({ enabled: false, profile: "auto", off: [] });
+    save({ enabled: false, profile: "auto", on: [], off: [] });
     return `Undone: ${n} files deleted (choices, code index, log) and thrifty is switched off. It never changed your projects or your Claude settings.
 To remove it fully: /plugin uninstall thrifty@thrifty
 To use it again: /thrifty:control on`;
@@ -5084,7 +5091,7 @@ function memoryOn(cwd) {
   return on;
 }
 function startText(profile, c, cwd) {
-  const on = (p) => !c.off.includes(p);
+  const on = (p) => active(c, profile, p);
   const out2 = [];
   if (profile === "standard") {
     if (on("lean")) out2.push(["lean", file2("lean.md")]);
@@ -5122,7 +5129,7 @@ function start2(input, c, cwd) {
   else forgetModel();
   const { profile, why, unknown } = choose(c, model);
   const { text: context, parts: parts2 } = startText(profile, c, cwd);
-  const root = c.off.includes("map") || input.source === "compact" || input.source === "clear" ? void 0 : largeRoot(cwd);
+  const root = !active(c, profile, "map") || input.source === "compact" || input.source === "clear" ? void 0 : largeRoot(cwd);
   if (root) background(root);
   log("start", { profile, why, parts: parts2, chars: context.length });
   return { context, ...unknown ? { user: "thrifty: Claude Code did not say which model runs, so the STANDARD profile is used. On Haiku, choose /thrifty:control small" } : {} };
@@ -5140,7 +5147,7 @@ function modelSwitch(input, c, cwd) {
 ${context}`, user: `thrifty: now using the ${profile.toUpperCase()} profile (${why})` } : {};
 }
 async function prompt(input, c, cwd) {
-  if (c.off.includes("map")) return {};
+  if (!active(c, choose(c, rememberedModel()).profile, "map")) return {};
   const asked = String(input.prompt ?? "").slice(0, 8e3);
   if (/^\s*[/<]/.test(asked)) return {};
   const began = Date.now();

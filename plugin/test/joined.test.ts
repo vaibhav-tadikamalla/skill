@@ -45,7 +45,7 @@ test('the model chooses the profile, in a fixed order', () => {
   const r = room({ 'README.md': 'x' })
   try {
     const s = r.hook('SessionStart', SONNET), h = r.hook('SessionStart', HAIKU)
-    assert.equal(s.text, `${lean}\n\n${MEMORY}`); assert.equal(s.user, '')
+    assert.equal(s.text, lean, 'the winner of the exam, alone'); assert.equal(s.user, '')
     assert.ok(h.text.startsWith('plan-check:')); assert.match(h.text, /here: README\.md;/)
     assert.ok(h.text.endsWith(`\n\n${MEMORY}`))
     assert.doesNotMatch(h.text, /as few responses as possible|No text between tool calls|No further checks/, 'nothing that contradicts plan-check')
@@ -88,9 +88,11 @@ test('the control command: choose, switch parts, status, undo', () => {
     assert.match(r.control(), /thrifty is ON\. Profile: auto/)
     r.control('small'); assert.ok(r.hook('SessionStart', SONNET).text.startsWith('plan-check:'))
     r.control('standard'); assert.ok(r.hook('SessionStart', HAIKU).text.startsWith(lean))
+    assert.equal(r.hook('SessionStart', SONNET).text, lean, 'memory is a choice here')
+    r.control('on', 'memory'); assert.equal(r.hook('SessionStart', SONNET).text, `${lean}\n\n${MEMORY}`)
     r.control('off', 'memory'); assert.equal(r.hook('SessionStart', SONNET).text, lean)
     r.control('off', 'lean'); assert.equal(r.hook('SessionStart', SONNET).text, '')
-    assert.match(r.control('status'), /off lean[^]*off memory[^]*start: profile standard, your choice/)
+    assert.match(r.control('status'), /off  -  lean[^]*off off memory[^]*start: profile standard, your choice/)
     r.control('on', 'lean'); r.control('off'); assert.equal(r.hook('SessionStart', SONNET).text, '')
     assert.match(r.control('status'), /thrifty is OFF/)
     r.control('on'); assert.equal(r.hook('SessionStart', SONNET).text, lean)
@@ -108,23 +110,27 @@ test('environment switches win over the saved choice', () => {
     assert.deepEqual(r.hook('SessionStart', SONNET, { THRIFTY: 'off' }), { text: '', user: '' })
     assert.equal(existsSync(r.data), false, 'switched off leaves no file')
     assert.ok(r.hook('SessionStart', { source: 'startup' }, { THRIFTY_PROFILE: 'small' }).text.startsWith('plan-check:'))
-    assert.equal(r.hook('SessionStart', SONNET, { THRIFTY_OFF: 'memory,nonsense' }).text, lean)
+    assert.equal(r.hook('SessionStart', SONNET, { THRIFTY_ON: 'memory,nonsense' }).text, `${lean}\n\n${MEMORY}`)
+    assert.equal(r.hook('SessionStart', SONNET, { THRIFTY_ON: 'memory', THRIFTY_OFF: 'memory' }).text, lean)
   } finally { r.done() }
 })
 
 test('the memory sentence is left out when built-in memory is off', () => {
   const r = room({ '.claude/settings.json': '{"autoMemoryEnabled": false}' })
-  try { assert.equal(r.hook('SessionStart', SONNET).text, lean) } finally { r.done() }
+  try { assert.equal(r.hook('SessionStart', SONNET, { THRIFTY_ON: 'memory' }).text, lean) } finally { r.done() }
   const q = room()
-  try { assert.equal(q.hook('SessionStart', SONNET, { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' }).text, lean) } finally { q.done() }
+  try { assert.equal(q.hook('SessionStart', SONNET, { THRIFTY_ON: 'memory', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' }).text, lean) } finally { q.done() }
 })
 
 test('the map joins in large projects only', () => {
   const r = room({ 'a.ts': 'export function parseThing() {\n  return 1\n}\n' })
   const big = { THRIFTY_MIN_FILES: '1' }, ask = { prompt: 'what is parseThing?' }
   try {
-    assert.equal(r.hook('UserPromptSubmit', ask).text, '')
-    assert.equal(r.hook('SessionStart', SONNET, big).text, `${lean}\n\n${MEMORY}`, 'the start text does not depend on the size')
+    r.hook('SessionStart', SONNET, big); assert.equal(r.hook('UserPromptSubmit', ask, big).text, '', 'a choice in the standard profile')
+    r.hook('SessionStart', HAIKU, big); assert.match(r.hook('UserPromptSubmit', ask, big).text, /parseThing at a\.ts:1/, 'on in the small profile')
+    r.control('on', 'map')
+    assert.equal(r.hook('UserPromptSubmit', ask).text, '', 'one file is not a large project')
+    assert.equal(r.hook('SessionStart', SONNET, big).text, lean, 'the start text does not depend on the size')
     assert.match(r.hook('UserPromptSubmit', ask, big).text, /parseThing at a\.ts:1/)
     assert.equal(r.hook('UserPromptSubmit', { prompt: '/clear parseThing' }, big).text, '')
     assert.equal(r.hook('UserPromptSubmit', ask, { ...big, THRIFTY_OFF: 'map' }).text, '')
@@ -133,7 +139,7 @@ test('the map joins in large projects only', () => {
 })
 
 test('a damaged index is made again', () => {
-  const r = room({ 'a.ts': 'export function parseThing() {}\n' }), big = { THRIFTY_MIN_FILES: '1' }
+  const r = room({ 'a.ts': 'export function parseThing() {}\n' }), big = { THRIFTY_MIN_FILES: '1', THRIFTY_ON: 'map' }
   try {
     r.hook('UserPromptSubmit', { prompt: 'parseThing' }, big)
     const db = readdirSync(r.data).find(f => f.endsWith('.db'))!

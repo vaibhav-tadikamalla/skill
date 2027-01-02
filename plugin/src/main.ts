@@ -2,7 +2,7 @@
 // Whatever goes wrong, it prints nothing and exits 0, so Claude carries on as usual.
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { config, forgetModel, log, rememberedModel, rememberModel, type Config, type Profile } from './config.ts'
+import { active, config, forgetModel, log, rememberedModel, rememberModel, type Config, type Profile } from './config.ts'
 import { control } from './control.ts'
 import { answer } from './map/lookup.ts'
 import { building, claim, discard, projectRoot, release, sourceFiles, Store } from './map/store.ts'
@@ -38,7 +38,7 @@ function start(input: Input, c: Config, cwd: string): Output {
   if (model) rememberModel(model); else forgetModel()
   const { profile, why, unknown } = choose(c, model)
   const { text: context, parts } = startText(profile, c, cwd)
-  const root = c.off.includes('map') || input.source === 'compact' || input.source === 'clear' ? undefined : largeRoot(cwd)
+  const root = !active(c, profile, 'map') || input.source === 'compact' || input.source === 'clear' ? undefined : largeRoot(cwd)
   if (root) background(root)
   log('start', { profile, why, parts, chars: context.length })
   return { context, ...(unknown ? { user: 'thrifty: Claude Code did not say which model runs, so the STANDARD profile is used. On Haiku, choose /thrifty:control small' } : {}) }
@@ -57,7 +57,7 @@ function modelSwitch(input: Input, c: Config, cwd: string): Output {
 }
 
 async function prompt(input: Input, c: Config, cwd: string): Promise<Output> {
-  if (c.off.includes('map')) return {}
+  if (!active(c, choose(c, rememberedModel()).profile, 'map')) return {}
   const asked = String(input.prompt ?? '').slice(0, 8000)
   if (/^\s*[/<]/.test(asked)) return {}
   const began = Date.now()

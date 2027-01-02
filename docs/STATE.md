@@ -9,11 +9,11 @@ Read this first when you continue in a new chat. Branch: `product/join`. Never m
 4. Exam tasks, checks and pass rules written and locked: `eval/EXAM.md`, `eval/exam/LOCK.sha256`. Frozen plugin: `eval/FROZEN.md`.
 5. Attacks (hostile names, settings, linked folders, 60,000 files): nothing broke.
 
+6. Final exam, 96 of 96 runs: `eval/results/EXAM-REPORT.md`. Three rules passed, rule 3 failed by $0.003, so lean-output alone is the default on Sonnet.
+7. README, STORY, TRY-IT, `eval/setup.sh` (rebuilds the whole test bench; checked against the one that was used).
+
 ## Next
-6. Final exam, 96 runs. Rows arrive in `eval/results/exam-sonnet.jsonl` and `exam-haiku.jsonl`. To go on, run the same command again; it does only what is missing:
-   `cd eval && python3 run.py --round exam-sonnet --set exam --arms plain,lean,thrifty,rivals --reps 2 --model sonnet --count 12` and `--round exam-haiku --arms plain,thrifty --model haiku`.
-   Then `python3 quality.py exam-sonnet`, `python3 report.py exam-sonnet`, `python3 luck.py exam-sonnet thrifty plain`.
-7. Write the results into README and STORY, then tell the owner.
+The owner decides about the merge of pull request 6. Ideas: harder tasks, long chats, Opus, real users.
 
 ## Decisions and why
 1. **The model can be known.** The modules said the start hook is not told the model. That is true for `claude -p` only. In a normal window Claude Code 2.1.358 sends
