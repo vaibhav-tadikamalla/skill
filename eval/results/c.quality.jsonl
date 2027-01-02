@@ -1,0 +1,8 @@
+{"task": "d4_reports", "arm": "c0", "rep": 1, "caught": 3, "of": 4, "off": 3, "tests": 6, "missed": ["dotted attribute only one level deep"], "test_lines": 57, "src_lines": 22}
+{"task": "d4_reports", "arm": "c1", "rep": 1, "caught": 4, "of": 4, "off": 3, "tests": 10, "missed": [], "test_lines": 81, "src_lines": 19}
+{"task": "d3_aliases", "arm": "c1", "rep": 1, "caught": 9, "of": 9, "off": 2, "tests": 45, "missed": [], "test_lines": 135, "src_lines": 65}
+{"task": "d3_aliases", "arm": "c0", "rep": 1, "caught": 9, "of": 9, "off": 3, "tests": 13, "missed": [], "test_lines": 113, "src_lines": 75}
+{"task": "d4_reports", "arm": "c0", "rep": 2, "caught": 3, "of": 4, "off": 3, "tests": 8, "missed": ["dotted attribute only one level deep"], "test_lines": 51, "src_lines": 17}
+{"task": "d3_aliases", "arm": "c1", "rep": 2, "caught": 9, "of": 9, "off": 2, "tests": 32, "missed": [], "test_lines": 151, "src_lines": 69}
+{"task": "d4_reports", "arm": "c1", "rep": 2, "caught": 4, "of": 4, "off": 3, "tests": 10, "missed": [], "test_lines": 82, "src_lines": 20}
+{"task": "d3_aliases", "arm": "c0", "rep": 2, "caught": 7, "of": 9, "off": 6, "tests": 13, "missed": ["no clash with key", "no clash with alias"], "test_lines": 103, "src_lines": 64}

@@ -1,0 +1,21 @@
+{
+  "name": "thrifty",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "tsc -p .",
+    "test": "node --test --disable-warning=ExperimentalWarning test/*.test.ts test/*.test.mjs",
+    "safety": "node test/safety.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.0",
+    "tree-sitter-wasms": "^0.1.13",
+    "typescript": "^5.9.0",
+    "web-tree-sitter": "^0.25.10"
+  }
+}
