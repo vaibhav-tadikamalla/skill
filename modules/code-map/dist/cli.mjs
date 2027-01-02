@@ -5169,27 +5169,34 @@ function copies(store, linker, path, lines, before, after, first, last, seen) {
     return `    ${clean(f.p)}:${f.line}${d ? ` (${clean(full(d))})` : ""}`;
   }), ...fresh.length > MAX_PLACES ? [`    +${fresh.length - MAX_PLACES} more`] : []];
 }
+function calls(s) {
+  const out2 = /* @__PURE__ */ new Map();
+  for (const m of s.slice(0, 5e3).matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)) {
+    let depth = 1, i2 = m.index + m[0].length;
+    const from = i2;
+    for (; i2 < s.length && depth; i2++) depth += s[i2] === "(" ? 1 : s[i2] === ")" ? -1 : 0;
+    out2.set(m[1], (out2.get(m[1]) ?? "") + "|" + s.slice(from, i2).replace(/\s+/g, ""));
+  }
+  return out2;
+}
 function callers(store, linker, path, before, after, first, last, seen) {
   const names = /* @__PURE__ */ new Set();
   const changed = store.inFile(path).find((d) => d.line >= first && d.line <= last && /function|method/.test(d.kind));
   const head = (s, name2) => new RegExp(`\\b${name2.replace(/\$/g, "\\$")}\\s*[(=<][^{]*`).exec(s)?.[0]?.replace(/\s+/g, " ").split(/\)\s*(?:->|:|=>|\{)/)[0];
   if (changed && head(before, changed.name) !== void 0 && head(before, changed.name) !== head(after, changed.name)) names.add(changed.name);
   else {
-    const calls = (s) => [...s.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
+    const was = calls(before), is = calls(after);
+    for (const [name2, args2] of was) if (is.has(name2) && is.get(name2) !== args2) names.add(name2);
     const text2 = linker.read(path).split("\n");
     let depth = 0;
-    for (let n = first - 1, k = 0; n > 0 && k < 8; n--, k++) {
+    for (let n = first - 1, k = 0; !names.size && n > 0 && k < 8; n--, k++) {
       const l = text2[n - 1];
-      for (let i2 = l.length - 1; i2 >= 0; i2--) {
+      for (let i2 = l.length - 1; i2 >= 0 && depth >= 0; i2--) {
         if (l[i2] === ")") depth++;
-        if (l[i2] === "(") depth--;
+        if (l[i2] === "(" && --depth < 0) names.add(/([A-Za-z_$][\w$]*)\s*$/.exec(l.slice(0, i2))?.[1] ?? "");
       }
-      if (depth < 0) {
-        names.add(calls(l).at(-1) ?? "");
-        break;
-      }
+      if (depth < 0) break;
     }
-    for (const c of calls(before)) if (calls(after).includes(c)) names.add(c);
   }
   const out2 = [];
   for (const name2 of names) {

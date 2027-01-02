@@ -149,3 +149,12 @@ One run each, so no range can be given.
 the heading (the code below it was current). The index now compares the change time, which can not be set back that way.
 On all 11 task prompts for medium and large projects and 280 other prompts in 7 projects the answers are identical to the
 measured build, so the results above still describe it.
+
+# Final improvement round
+Rules: `eval/FINAL.md`. Corrections made during the round, all before the exam:
+
+- **`twin-nest` is not valid** (`eval/dev/twin-nest/INVALID.md`): its prompt describes a symptom that can not happen. Its 7 runs
+  count for no side, but they do count in the 80. `twin-pipes` replaces it. The three planted faults of the exam were checked again: real.
+- **Three v1 runs had a silent map.** The fresh copy was less than two seconds old, so the index counted every file as changed.
+  The runner now waits. The three runs are kept in `results/f1-silent.jsonl` and were repeated.
+- One of those three hit the 15 minute limit: Claude had started the whole Django suite and then waited with `sleep 900`.

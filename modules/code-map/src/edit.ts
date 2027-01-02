@@ -77,6 +77,18 @@ function copies(store: Store, linker: Linker, path: string, lines: string[], bef
   return ['- similar code without this change, maybe with the same problem:', ...fresh.slice(0, MAX_PLACES).map(f => { const d = enclosing(store, f.p, f.line); return `    ${clean(f.p)}:${f.line}${d ? ` (${clean(full(d))})` : ''}` }), ...(fresh.length > MAX_PLACES ? [`    +${fresh.length - MAX_PLACES} more`] : [])]
 }
 
+/** The calls in a piece of code: name and arguments, without spaces. Calls that do not end inside the piece count as they are. */
+function calls(s: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const m of s.slice(0, 5000).matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)) {
+    let depth = 1, i = m.index + m[0].length
+    const from = i
+    for (; i < s.length && depth; i++) depth += s[i] === '(' ? 1 : s[i] === ')' ? -1 : 0
+    out.set(m[1]!, (out.get(m[1]!) ?? '') + '|' + s.slice(from, i).replace(/\s+/g, ''))
+  }
+  return out
+}
+
 /** Who else uses the function whose signature, or whose call, was just changed. */
 function callers(store: Store, linker: Linker, path: string, before: string, after: string, first: number, last: number, seen: Seen): string[] {
   const names = new Set<string>()
@@ -85,16 +97,20 @@ function callers(store: Store, linker: Linker, path: string, before: string, aft
   if (changed && head(before, changed.name) !== undefined && head(before, changed.name) !== head(after, changed.name)) names.add(changed.name)
   // A call that got other arguments: the other calls may need them too.
   else {
-    const calls = (s: string) => [...s.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)].map(m => m[1]!)
-    const text = linker.read(path).split('\n')
+    // The edited calls with their arguments. One that looks the same before and after is not what the edit is about.
+    const was = calls(before), is = calls(after)
+    for (const [name, args] of was) if (is.has(name) && is.get(name) !== args) names.add(name)
     // The edit may sit inside the brackets of a call that starts a few lines higher.
+    const text = linker.read(path).split('\n')
     let depth = 0
-    for (let n = first - 1, k = 0; n > 0 && k < 8; n--, k++) {
+    for (let n = first - 1, k = 0; !names.size && n > 0 && k < 8; n--, k++) {
       const l = text[n - 1]!
-      for (let i = l.length - 1; i >= 0; i--) { if (l[i] === ')') depth++; if (l[i] === '(') depth-- }
-      if (depth < 0) { names.add(calls(l).at(-1) ?? ''); break }
+      for (let i = l.length - 1; i >= 0 && depth >= 0; i--) {
+        if (l[i] === ')') depth++
+        if (l[i] === '(' && --depth < 0) names.add(/([A-Za-z_$][\w$]*)\s*$/.exec(l.slice(0, i))?.[1] ?? '')
+      }
+      if (depth < 0) break
     }
-    for (const c of calls(before)) if (calls(after).includes(c)) names.add(c)
   }
   const out: string[] = []
   for (const name of names) {
