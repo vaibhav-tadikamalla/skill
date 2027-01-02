@@ -1,0 +1,5 @@
+{
+ "kind": "misread-rule",
+ "base": "clinic",
+ "prompt": "From now on late cancellations should cost something. Please build it. The rules are written down."
+}

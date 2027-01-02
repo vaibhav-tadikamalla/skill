@@ -1,0 +1,8 @@
+{
+  "name": "plan-check",
+  "displayName": "Plan & Check",
+  "version": "0.1.0",
+  "description": "Sizes the task, turns it into checks, and asks for proof before \"done\".",
+  "author": { "name": "vaibhav-tadikamalla" },
+  "license": "MIT"
+}

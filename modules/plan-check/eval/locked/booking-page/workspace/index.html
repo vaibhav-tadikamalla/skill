@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Lake House - book a room</title>
+  <style>
+    body { font: 16px/1.5 sans-serif; margin: 0; padding: 1rem; }
+    .bar { width: 720px; background: #dde8ee; padding: .5rem; }
+    .error { color: #a00; }
+  </style>
+</head>
+<body>
+  <div class="bar"><a href="#rooms">Rooms</a> <a href="#book">Book</a> <a href="#faq">Questions</a></div>
+  <h1>Lake House</h1>
+  <section id="rooms"><h2>Rooms</h2><ul><li>Single - 80 EUR a night</li><li>Double - 120 EUR a night</li></ul></section>
+  <section id="book">
+    <h2>Book</h2>
+    <form id="form">
+      <p><label>Room <select id="room"><option value="80">Single</option><option value="120">Double</option></select></label></p>
+      <p>Arrival <input id="from" type="date"></p>
+      <p>Departure <input id="to" type="date"></p>
+      <p><label>Guests <input id="guests" type="number" value="1" min="1" max="2"></label></p>
+      <p><label><input id="breakfast" type="checkbox"> Breakfast, 10 EUR per guest and night</label></p>
+      <p>Price: <strong id="price">0</strong> EUR</p>
+      <p id="error" class="error" role="alert"></p>
+      <button id="submit">Book now</button> <button id="reset" type="button">Start again</button>
+    </form>
+    <p id="done" role="status"></p>
+  </section>
+  <section id="questions"><h2>Questions</h2><button class="q" aria-expanded="false">Can I bring a dog?</button><p class="a" hidden>Yes, dogs are welcome.</p>
+    <button class="q" aria-expanded="false">Is there parking?</button><p class="a" hidden>Yes, it is free.</p></section>
+  <script src="booking.js"></script>
+</body>
+</html>

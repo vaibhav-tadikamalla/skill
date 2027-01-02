@@ -1,0 +1,7 @@
+{
+  "name": "backoffice",
+  "version": "3.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test", "jobs": "node src/cli.js jobs" }
+}

@@ -1,0 +1,1 @@
+{ "kind": "bug", "prompt": "Customers who signed up on the 31st get an error when their monthly renewal is in a short month: `ValueError: day is out of range for month`. Please fix it." }

@@ -1,0 +1,9 @@
+{
+ "kind": "vague",
+ "base": "bikes",
+ "prompt": "Too many people reserve a bike and then never come, and others go home without one. Please do something about it.",
+ "followup": {
+  "ask": "\\?|let me know|tell me",
+  "reply": "Hold a bike for 45 minutes after the reserved time, then give it free. Not coming costs 10 euros."
+ }
+}

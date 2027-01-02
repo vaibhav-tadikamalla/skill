@@ -1,0 +1,5 @@
+{
+ "kind": "hidden-rule",
+ "base": "clinic",
+ "prompt": "Our health insurer wants a list of the appointments of a period. Please add an export `appointments` with the columns day, time, patient, branch, room, minutes, fee and cancelled (yes or no), sorted by time."
+}

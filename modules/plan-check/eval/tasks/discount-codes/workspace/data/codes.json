@@ -1,0 +1,5 @@
+[
+  { "code": "WELCOME10", "percent": 10 },
+  { "code": "SPRING25", "percent": 25, "expires": "2026-05-31" },
+  { "code": "BIG15", "percent": 15, "minCents": 10000 }
+]

@@ -1,0 +1,5 @@
+{
+ "kind": "same-fault",
+ "base": "bikes",
+ "prompt": "A customer typed <b>Max</b> as his name, and now the name on his receipt is bold. Please fix that."
+}

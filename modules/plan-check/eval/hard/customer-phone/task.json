@@ -1,0 +1,5 @@
+{
+ "kind": "hidden-rule",
+ "base": "shop",
+ "prompt": "The carrier wants a phone number for large parcels. Please add an optional phone number (field `phone`) to our customers."
+}

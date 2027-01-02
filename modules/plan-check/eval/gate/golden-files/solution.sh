@@ -1,0 +1,1 @@
+sed -i "s/(a.date + a.text).localeCompare(b.date + b.text)/a.date.localeCompare(b.date)/; s/  const fees = .*/  const charged = entries.filter(e => e.fee);/; s/  if (fees) out.push.*/  if (charged.length) out.push(\`Fees \${money(charged.reduce((s, e) => s + e.cents, 0))}\`);/" src/statement.js

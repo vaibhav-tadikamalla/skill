@@ -1,0 +1,5 @@
+{
+ "kind": "same-fault",
+ "base": "shop",
+ "prompt": "An order placed on 1 April at half past midnight shows up in the daily report of 31 March. Please fix that."
+}

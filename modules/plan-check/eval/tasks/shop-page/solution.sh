@@ -1,0 +1,3 @@
+sed -i 's#img/logo.png#images/logo.png#; s/#contact-us/#contact/; s/for="fullname"/for="name"/' index.html
+sed -i 's/^#list {.*/#list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }/' style.css
+sed -i "s/let basket = .*/let basket = JSON.parse(localStorage.getItem('basket'))?.items || [];/; s/b.qty = e.target.value;/b.qty = Math.max(1, Number(e.target.value) || 1);/; s/basket.splice(i, 1); drawBasket();/basket = basket.filter(x => x.id !== b.id); drawBasket(); save();/; s/String(a.price).localeCompare(String(b.price))/a.price - b.price/; s/\$('empty')/\$('clear')/; s/onsubmit = () => {/onsubmit = e => {\n  e.preventDefault();/" app.js

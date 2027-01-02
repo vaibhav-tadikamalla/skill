@@ -1,0 +1,5 @@
+{
+ "kind": "same-fault",
+ "base": "clinic",
+ "prompt": "Ms Weber cannot log in when her phone writes her e-mail address with a capital letter. Please fix that."
+}

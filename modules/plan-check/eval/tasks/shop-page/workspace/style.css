@@ -1,0 +1,8 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 sans-serif; color: #222; }
+header { display: flex; gap: 1rem; padding: 1rem; background: #f3e9dc; }
+main { padding: 1rem; }
+#list { list-style: none; padding: 0; display: flex; gap: 1rem; }
+#list li { flex: 0 0 220px; border: 1px solid #ccc; padding: 1rem; }
+table { width: 100%; border-collapse: collapse; }
+#basket { max-width: 40rem; }
